@@ -4,6 +4,10 @@
  * the first call are ignored. If the first call throws, later calls rethrow that same value
  * without invoking `fn` again.
  *
+ * The call is marked as used before `fn` runs. If the first invocation throws,
+ * later calls do not retry and return the uninitialized cached value
+ * (`undefined` at runtime). Use `once` only when that behavior is acceptable.
+ *
  * Canonical use: an idempotent `[Symbol.dispose]` whose teardown is reachable from more than
  * one path and must not run twice. `once` makes that guarantee declarative instead of a
  * hand-rolled `let disposed` flag.
