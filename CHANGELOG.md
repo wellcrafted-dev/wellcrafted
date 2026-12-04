@@ -1,5 +1,11 @@
 # wellcrafted
 
+## 0.47.2
+
+### Patch Changes
+
+- ba47739: Make `once` rethrow the first call's failure on later calls instead of returning `undefined`.
+
 ## 0.47.1
 
 ### Patch Changes
