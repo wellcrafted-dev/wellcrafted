@@ -286,13 +286,13 @@ Less common but there when you need them: `isOk` / `isErr` type guards, `unwrap`
 
 ## Teach your AI agent
 
-If you use an AI coding agent, install the skills that teach it the patterns and anti-patterns directly:
+Install the [Wellcrafted skills](./skills) for errors, Results, queries, branded types and architectural patterns with [the skills CLI](https://www.npmjs.com/package/skills).
 
 ```bash
-npx skills add wellcrafted-dev/wellcrafted
+npx skills add wellcrafted-dev/wellcrafted --skill define-errors result-types wellcrafted-query branded-types patterns
 ```
 
-This installs five skills: `define-errors`, `result-types`, `tanstack-query`, `branded-types`, and `patterns` (the architectural style guide). They work with any agent that supports [`npx skills`](https://www.npmjs.com/package/skills). Install once, update with `npx skills update`.
+For just the query integration, run `npx skills add wellcrafted-dev/wellcrafted --skill wellcrafted-query`. If you installed the old `tanstack-query` skill from this repo, install its replacement first, then run `npx skills remove tanstack-query`. Add `-g` to both commands for a global install.
 
 ## License
 

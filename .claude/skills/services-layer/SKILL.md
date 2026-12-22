@@ -600,5 +600,5 @@ const RecorderError = defineErrors({
 ## References
 
 - See `apps/whispering/src/lib/services/README.md` for architecture details
-- See the `query-layer` skill for how services are consumed
+- See [Wellcrafted Query](../../../skills/wellcrafted-query/SKILL.md) for how to use service functions with TanStack Query.
 - See the `error-handling` skill for trySync/tryAsync patterns

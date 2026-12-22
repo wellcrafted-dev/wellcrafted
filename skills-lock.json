@@ -51,11 +51,6 @@
       "sourceType": "github",
       "computedHash": "fedbc60aaf10f9e1a255b9e62c99fcf19dc8186215acd261b0dc504faf8b0c45"
     },
-    "query-layer": {
-      "source": "EpicenterHQ/epicenter",
-      "sourceType": "github",
-      "computedHash": "5bf873615791f2b6fbacf1033ad19b83348100befe296d9c3ac433b882f0072d"
-    },
     "services-layer": {
       "source": "EpicenterHQ/epicenter",
       "sourceType": "github",
