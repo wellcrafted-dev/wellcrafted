@@ -23,7 +23,7 @@ Ground behavior claims in `src/query/{keyed,utils}.ts` for the installed version
 
 ## Keyed functions
 
-Name a service's functions once, under one namespace, where the service instance exists:
+Key a service's functions once. Use `query` only for reads TanStack can safely repeat on focus or reconnect. Use `mutation` for writes, even when they return data.
 
 ```typescript
 const users = keyed(['users'], { get: userService.get, list: userService.list, update: userService.update });
@@ -33,9 +33,10 @@ const update = createMutation(() => mutation(users.update));
 update.mutate({ id: userId, name: 'Ada' });
 ```
 
-- `keyed` returns a function for each one you pass, with a `key`: the namespace, then its name. `users.get.key` is `['users', 'get']`. Nothing marks a function as a read or a write; the place that uses it says which, with `query` or `mutation`.
-- A plain call, `await users.update(input)`, returns its Result and skips the client: the invalidation rule does not run and nothing on screen refreshes. Run a write through `mutation` when something observes the data it changes.
-- `query(fn, input)` returns native query options. Its key is the function's key, then the input in one list: `query(users.get, { id }).queryKey` is `['users', 'get', [{ id }]]` and `query(users.list).queryKey` is `['users', 'list', []]`. The list keeps an input from reading as a name. `users.get.key` covers every input; `.queryKey` is tagged with the cached data and error, before `select`.
+- `keyed` gives each function a key made from its namespace and name. `users.get.key` is `['users', 'get']` and covers every input.
+- A plain call like `await users.update(input)` returns its Result but skips the client's cache invalidation.
+- `query(fn, input)` returns native query options. It wraps the input in a list to keep it distinct from names. `query(users.get, { id }).queryKey` is `['users', 'get', [{ id }]]`, tagged with the cached data and error types before `select`.
+- Keep inputs stable and JSON-serializable. Omitted input and `undefined` share one entry ending in `[]`. Passing `{}` creates a separate entry ending in `[{}]`.
 - `mutation(fn)` returns native mutation options keyed by the function's key. The variables are the function's input.
 - A keyed function takes no input or one, then options a caller may leave out: `(input?, options?)`. Adapt several inputs to one object. `query` passes `{ signal }` second. A function that reads it is cancelled when its last observer leaves; one that never reads it runs to the end. `mutation(fn, options)` passes `options` second on every run, for a progress listener or a signal; TanStack's mutation context never reaches the function.
 - `query` and `mutation` take any Result-returning function with a `key` of strings. A client that already knows each call's name can attach the key itself and skip `keyed`.
@@ -50,7 +51,6 @@ update.mutate({ id: userId, name: 'Ada' });
 - For an optimistic update shown in one place, render the mutation's `variables` while pending and leave the cache alone. Update the cache in `onMutate`, with rollback in `onError`, only when several places must show it.
 - Matching defaults merge in registration order, not by specificity: register the broad prefix first.
 - `keyed` uses a plain object's own enumerable string entries. Numeric names become strings; symbols are skipped. Functions are called without a receiver: bind them, and annotate the parameters of new wrappers.
-- The input is the key: keep it stable and JSON-serializable. `query(fn)` and `query(fn, {})` are different entries.
 - Keep services independent of TanStack.
 
 Prefer keyed functions; keying one function is fine. The explicit adapters below are for a function that needs a key of your own, more of TanStack's query context than the signal, or a generic or overloaded signature.
