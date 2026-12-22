@@ -98,7 +98,7 @@ export const Ok = <T>(data: T): Ok<T> => ({ data, error: null });
  * `MyError.Unexpected({ cause: error })` is always non-null by construction,
  * so the discriminator works regardless of what was thrown.
  *
- * See `docs/philosophy/err-null-is-ok-null.md` for the full rationale.
+ * See "Never `Err(null)`" in `docs/results.mdx`.
  *
  * @template E - The type of the error value.
  * @param error - The error value to wrap. Don't pass `null` or `undefined`.

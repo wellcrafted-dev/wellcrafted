@@ -99,7 +99,7 @@ declare const brand: unique symbol;
  * const FileId = v.pipe(v.string(), v.transform((s): FileId => s as FileId));
  * ```
  *
- * @see {@link https://wellcrafted.dev/integrations/validation-libraries | Using Brand with Validation Libraries}
+ * @see {@link https://github.com/wellcrafted-dev/wellcrafted/blob/main/docs/tools.mdx | Brand in the docs}
  */
 type Brand<T extends string> = {
 	[brand]: { [K in T]: true };

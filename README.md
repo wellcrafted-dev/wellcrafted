@@ -127,7 +127,7 @@ const UserError = defineErrors({
 });
 type UserError = InferErrors<typeof UserError>;
 //   ^? { name: "AlreadyExists"; message: string; email: string }
-//    | { name: "CreateFailed";  message: string; email: string; cause: unknown }
+//    | { name: "CreateFailed";  message: string; email: string }
 ```
 
 Two properties make this pay off:
@@ -254,7 +254,7 @@ if (error) {
 }
 ```
 
-A sink is a synchronous function that receives each event. Pass one as the second argument to `createLogger`, or fan out to several with `composeSinks`. A sink that throws is reported to the console without interrupting your code or the other sinks. See the [logger guide](https://github.com/wellcrafted-dev/wellcrafted/blob/main/docs/core/logger.mdx) for writing sinks, testing with `memorySink`, and framework adapters.
+A sink is a synchronous function that receives each event. Pass one as the second argument to `createLogger`, or fan out to several with `composeSinks`. A sink that throws is reported to the console without interrupting your code or the other sinks. See the [logging guide](https://github.com/wellcrafted-dev/wellcrafted/blob/main/docs/logging.mdx) for writing sinks and testing with `memorySink`.
 
 ## How it compares
 
