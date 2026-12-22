@@ -289,7 +289,7 @@ Less common but there when you need them: `isOk` / `isErr` type guards, `unwrap`
 Install the [Wellcrafted skills](./skills) for errors, Results, queries, branded types and services that return Results with [the skills CLI](https://www.npmjs.com/package/skills).
 
 ```bash
-npx skills add wellcrafted-dev/wellcrafted --skill define-errors result-types wellcrafted-query branded-types patterns
+npx skills add wellcrafted-dev/wellcrafted
 ```
 
 For just the query integration, run `npx skills add wellcrafted-dev/wellcrafted --skill wellcrafted-query`. If you installed the old `tanstack-query` skill from this repo, install its replacement first, then run `npx skills remove tanstack-query`. Add `-g` to both commands for a global install.
