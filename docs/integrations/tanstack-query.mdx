@@ -25,6 +25,7 @@ Install TanStack Query 5.102 or later. `@tanstack/query-core` is an optional pee
 Name a service's functions once, under one namespace:
 
 ```typescript
+import { createMutation, createQuery } from '@tanstack/svelte-query';
 import { keyed, mutation, query } from 'wellcrafted/query';
 
 export const users = keyed(['users'], {
@@ -44,15 +45,13 @@ Each entry calls the original function and carries a `key` such as `['users', 'g
 
 TanStack can refetch automatically. Use `query` only for operations that are safe to repeat. Run writes through `mutation`, even when they return a record.
 
-A plain call, `await users.update(input)`, still returns its Result and skips the client, so nothing on screen refreshes. Run a write through `mutation` when something observes the data it changes.
+A plain call like `await users.update(input)` returns a Result and skips the client.
 
-Add behavior where its scope is:
+Configure refresh behavior once on the client. A good default is to invalidate all queries when a mutation settles. A write can succeed even if its response never arrives.
 
 ```typescript
-// One use: spread. TanStack infers select.
-const names = createQuery(() => ({ ...query(users.list), select: (all) => all.map((u) => u.name) }));
+import { MutationCache, QueryClient } from '@tanstack/svelte-query';
 
-// Every write: refresh what is on screen. Only observed queries refetch now.
 const queryClient = new QueryClient({
   mutationCache: new MutationCache({
     onSettled: (_data, _error, _variables, _rollback, _mutation, { client }) =>
@@ -60,10 +59,16 @@ const queryClient = new QueryClient({
   }),
 });
 
-// A function or namespace: client defaults, by key prefix.
 queryClient.setQueryDefaults(users.list.key, { staleTime: 30_000 });
+```
 
-// A shared variant: spread into your adapter's mutationOptions and reach the cache through query keys.
+Use that client in your query provider. Customize one read with `select`, or share a mutation across screens with `mutationOptions`.
+
+```typescript
+import { mutationOptions } from '@tanstack/svelte-query';
+
+const names = createQuery(() => ({ ...query(users.list), select: (all) => all.map((u) => u.name) }));
+
 export const updateUser = mutationOptions({
   ...mutation(users.update),
   onSuccess: (saved, _input, _rollback, { client }) =>
@@ -71,7 +76,7 @@ export const updateUser = mutationOptions({
 });
 ```
 
-The invalidation rule reads nothing from the write's key, so it cannot miss a read in another namespace. When one write should refresh less, list the keys it affects in `meta.invalidates` and have the rule honor them; the [query README](https://github.com/wellcrafted-dev/wellcrafted/blob/main/src/query/README.md#composing) shows the typed version.
+`setQueryData` shows the saved record immediately. The rule above still refetches active queries when the mutation settles. If that extra request is expensive, [narrow the rule with mutation metadata](https://github.com/wellcrafted-dev/wellcrafted/blob/main/src/query/README.md#composing).
 
 <Note>
 A keyed function takes zero or one input, followed by optional execution options. Combine several inputs into one object. Keep inputs stable and JSON-serializable. `query(fn)` and `query(fn, undefined)` share a cache entry. `query(fn, {})` has a different key.
@@ -83,7 +88,7 @@ Functions run without a receiver. Use the explicit adapters below for custom key
 
 ## Explicit adapters
 
-Create the client once:
+This example uses a plain client and specifies invalidation per mutation. If your client already refreshes these reads on settlement, omit the duplicate invalidation.
 
 ```typescript
 // lib/query/client.ts
@@ -255,12 +260,7 @@ The key factory holds groups: the root and the prefixes you invalidate together.
 
 Spreading the root guarantees every key starts with it, so `invalidateQueries({ queryKey: todoKeys.all })` reaches every leaf by construction. The root is its own constant because referencing `todoKeys.all` inside its own object literal can trip TypeScript's circularity check. Spread keys stay literal tuples, so `as const` is optional on leaf keys.
 
-| You want to | Use |
-| --- | --- |
-| Invalidate, cancel, or refetch a group | `todoKeys.all`, `todoKeys.lists` |
-| Do anything with one entry: read or write its data, invalidate exactly it | `todoQueries.detail(id).queryKey` |
-
-The leaf key carries a `DataTag`, as with TanStack's own `queryOptions()`, so cache access is typed without a cast:
+Use a prefix like `todoKeys.lists` to match a group. For one cache entry, take the typed key from its query options.
 
 ```typescript
 const { queryKey } = todoQueries.detail(id);
@@ -274,7 +274,7 @@ Extract a leaf key into the key factory only when some code needs it without the
 
 ## Mutations and invalidation
 
-`mutationFn(variables, context)` and every lifecycle callback receive TanStack's `MutationFunctionContext`: `{ client, meta, mutationKey }`. Invalidate and update the cache through `context.client` instead of importing a client into the definition:
+With `resultMutationOptions`, the mutation function and lifecycle callbacks receive a context with `client`, `meta` and `mutationKey`. Use that client for cache updates. The following examples assume the client leaves invalidation to each mutation.
 
 ```typescript
 export const toggleTodo = resultMutationOptions({
@@ -304,7 +304,7 @@ export const renameTodo = resultMutationOptions({
     client.setQueryData(todoQueries.detail(id).queryKey, onMutateResult?.previous);
   },
   onSettled: (_data, _error, { id }, _onMutateResult, { client }) =>
-    client.invalidateQueries({ queryKey: todoQueries.detail(id).queryKey }),
+    client.invalidateQueries({ queryKey: todoQueries.detail(id).queryKey, exact: true }),
 });
 ```
 
@@ -329,7 +329,7 @@ async function duplicateTodo(id: string) {
 
 `runQuery` wraps `client.query`, which replaces TanStack's deprecated imperative reads. Fresh cached data returns without a request, stale or missing data is fetched, and concurrent calls for one key share a request. To accept any cached data and fetch only on a miss, pass `{ ...todoQueries.detail(id), staleTime: 'static' }`. Its error side includes `CancelledError`; check it with `instanceof`, since `isCancelledError` is deprecated upstream.
 
-`runMutation` runs through a public `MutationObserver`, so the definition's callbacks run, invalidation happens, and `useIsMutating`, `useMutationState`, mutation scopes, and devtools all see it.
+`runMutation` runs through a public `MutationObserver`, so the definition's callbacks and any configured invalidation run, and `useIsMutating`, `useMutationState`, mutation scopes, and devtools all see it.
 
 <Note>
 The imperative helpers exist to go through the cache: deduplication, cache fill, staleness, mutation callbacks, and `isMutating`. If nothing observes the data, call the service directly.
