@@ -94,8 +94,8 @@ describe("createLogger", () => {
 	});
 
 	test("methods are callable when detached from the logger (no `this`)", () => {
-		// Pins the contract that `tapErr(log.warn)` relies on: methods close
-		// over sink/source, never reference `this`.
+		// Methods close over sink/source and never reference `this`, so a
+		// method can be passed around on its own.
 		const { sink, events } = memorySink();
 		const log = createLogger("s", sink);
 		const { info, warn } = log;
