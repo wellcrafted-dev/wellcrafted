@@ -44,3 +44,9 @@ function attempt(read: () => string | undefined): string | undefined {
 		return undefined;
 	}
 }
+
+/**
+ * @deprecated Renamed to {@link messageOf}. This name will be removed in a
+ * later release.
+ */
+export const extractErrorMessage = messageOf;
