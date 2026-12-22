@@ -192,7 +192,7 @@ const parsed = JSON.parse(JSON.stringify(result.error));
 
 **Allowed:** strings, numbers, booleans, null, plain objects, arrays of the above.
 
-**Not allowed:** `Date` instances, `Error` instances, caught values typed `unknown`, class instances, functions, symbols.
+**Not allowed:** `Date` instances, `Error` instances, caught values typed `unknown`, class instances, functions, symbols, and fields typed `any`, `object` or `{}`, which say nothing about what they hold.
 
 An optional field may be `undefined`: JSON leaves it out.
 
