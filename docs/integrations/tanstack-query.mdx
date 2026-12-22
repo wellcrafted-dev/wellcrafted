@@ -40,7 +40,9 @@ update.mutate({ id: userId, name: 'Ada' });
 // React: useQuery(query(users.get, { id: userId })); useMutation(mutation(users.update));
 ```
 
-Each entry is the function you passed, with a `key` such as `['users', 'get']`. `query(users.get, input)` returns options keyed `['users', 'get', [input]]`, and `mutation(users.update)` returns options keyed `['users', 'update']`. Nothing marks a function as a read or a write: the place that uses it says which. No function runs until TanStack executes the options.
+Each entry calls the original function and carries a `key` such as `['users', 'get']`. `query(users.get, input)` returns options keyed `['users', 'get', [input]]`, and `mutation(users.update)` returns options keyed `['users', 'update']`. Building options leaves the function idle.
+
+TanStack can refetch automatically. Use `query` only for operations that are safe to repeat. Run writes through `mutation`, even when they return a record.
 
 A plain call, `await users.update(input)`, still returns its Result and skips the client, so nothing on screen refreshes. Run a write through `mutation` when something observes the data it changes.
 
@@ -72,7 +74,11 @@ export const updateUser = mutationOptions({
 The invalidation rule reads nothing from the write's key, so it cannot miss a read in another namespace. When one write should refresh less, list the keys it affects in `meta.invalidates` and have the rule honor them; the [query README](https://github.com/wellcrafted-dev/wellcrafted/blob/main/src/query/README.md#composing) shows the typed version.
 
 <Note>
-A keyed function takes no input or one, then options a caller may leave out; adapt several inputs to one object. The input becomes the key, so keep it stable and JSON-serializable. `query` passes `{ signal }` as the second argument. A function that reads it is cancelled when its last observer leaves; one that never reads it runs to the end. Functions are called without a receiver; use the explicit adapters below for custom keys, or generic and overloaded signatures.
+A keyed function takes zero or one input, followed by optional execution options. Combine several inputs into one object. Keep inputs stable and JSON-serializable. `query(fn)` and `query(fn, undefined)` share a cache entry. `query(fn, {})` has a different key.
+
+`query` supplies `{ signal }` as the second argument. Reading the signal opts into cancellation when the last observer leaves. A function that ignores the signal can finish and populate the cache. Use `mutation(fn, options)` to bind a signal or progress listener without changing the mutation variables.
+
+Functions run without a receiver. Use the explicit adapters below for custom keys or generic and overloaded signatures.
 </Note>
 
 ## Explicit adapters
