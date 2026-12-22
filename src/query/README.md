@@ -8,7 +8,7 @@ Your services return `Result<T, E>`. TanStack Query expects a `queryFn` that res
 - `resultQueryOptions` and `resultMutationOptions` turn one Result-returning function into plain TanStack options with a key you write. `Ok` resolves, `Err` throws into TanStack's error channel, and the error type comes from the Result.
 - `runQuery` and `runMutation` run either kind of options through a `QueryClient` and hand you a Result again, for workflows and event handlers.
 
-Everything else is TanStack's own: one `MutationCache` rule refreshes reads after every write, you add options by spreading, and you set defaults on the `QueryClient` by key.
+Your app decides what refreshes after a write. [Configure that once on the client](#composing) and use TanStack defaults or spreads for individual queries.
 
 ```sh
 bun add wellcrafted @tanstack/query-core
@@ -101,9 +101,11 @@ A keyed function carries identity, and `query` and `mutation` add the Result con
 
 ### Every write: refresh what is on screen
 
-Give the client one `MutationCache` rule:
+A good default is to invalidate all queries when a mutation settles. A write can succeed even if its response never arrives.
 
 ```ts
+import { MutationCache, QueryClient } from '@tanstack/query-core';
+
 const queryClient = new QueryClient({
   mutationCache: new MutationCache({
     onSettled: (_data, _error, _variables, _rollback, _mutation, { client }) =>
@@ -112,7 +114,7 @@ const queryClient = new QueryClient({
 });
 ```
 
-After any write, finished or failed, every query is marked stale. Only the queries something is observing refetch now; the rest refetch when next used, and a query with `staleTime: 'static'` never does. The rule reads nothing from the write's key, so it cannot miss a read in another namespace or depend on how keys are built. Returning the promise keeps the write pending until what is on screen is fresh. The `MutationCache` runs it in addition to the options' own callbacks, so spreading cannot drop it.
+With this rule, TanStack refetches active queries and marks inactive ones stale for their next use. Disabled and static queries skip the automatic refetch. Returning the promise keeps the mutation pending while the refetches run. The rule also covers reads in other namespaces and runs alongside each mutation's callbacks.
 
 When a write should refresh less, list what it affects in `meta` and let the rule honor that list:
 
@@ -181,7 +183,7 @@ Every mutation keyed under `['folder']` now waits for the one before it, and the
 
 When several components share a behavior on top of a function, name it once. Spread the options into your adapter's `mutationOptions` (or `queryOptions`), which infers the callbacks without annotations, and reach the cache through `query(...).queryKey`.
 
-Writing the answer into the cache saves a refetch of a record the write already returned:
+If a write returns the saved record, show it immediately with `setQueryData`. The settlement rule above still refetches active reads. To skip that request, exclude the saved entry from invalidation.
 
 ```ts
 import { mutationOptions } from '@tanstack/svelte-query'; // or @tanstack/react-query
@@ -393,12 +395,7 @@ export const todoQueries = {
 
 Every key spreads the root, so every key starts with it, and `invalidateQueries({ queryKey: todoKeys.all })` reaches every leaf by construction. The root is its own constant because referencing `todoKeys.all` inside its own object literal can trip TypeScript's circularity check.
 
-Which key to use:
-
-| You want to | Use | Why |
-| --- | --- | --- |
-| Invalidate, cancel, or refetch a group | `todoKeys.all`, `todoKeys.lists` | A group belongs to no single query, and the key factory imports without the API client or session. |
-| Do anything with one entry: read or write its data, invalidate exactly it | `todoQueries.detail(id).queryKey` | The `DataTag` types `getQueryData` and `setQueryData`, and the leaf key lives in one place. |
+Use a prefix like `todoKeys.lists` to match a group. Read or write one entry with `todoQueries.detail(id).queryKey` to preserve the inferred data type. TanStack matches filters partially by default. To invalidate only that entry, pass `{ queryKey, exact: true }` to `invalidateQueries`.
 
 Extract a leaf key into the key factory only when some code needs it without the option factory, for example a module that cannot reach the API client or session. Keep the smaller piece underneath, and pull it out on its own only when it must be reused on its own.
 

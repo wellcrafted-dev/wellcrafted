@@ -34,16 +34,13 @@ Discriminate on `error`, never `data`. `Ok(null)` is valid, so `data === null`
 cannot distinguish success from failure.
 
 ```typescript
-const result = await loadUser();
-
-if (result.error !== null) {
-	return Err(result.error);
-}
-
-useUser(result.data);
+const { data: user, error } = await loadUser();
+if (error !== null) return Err(error);
+useUser(user);
 ```
 
-`isErr(result)` and `isOk(result)` express the same check as type guards.
+Destructure where you receive the Result. In generic helpers, keep the Result
+intact when `isOk(result)` or `isErr(result)` needs to narrow the whole value.
 Prefer `error !== null` over truthiness when reading the field directly because
 `Err(false)`, `Err(0)`, and `Err('')` are valid Results.
 
@@ -113,21 +110,15 @@ Keep operations separate when they need different variants, recovery, cleanup,
 or retry behavior:
 
 ```typescript
-const responseResult = await tryAsync({
+const { data: response, error } = await tryAsync({
 	try: () => fetch(url),
 	catch: (cause) => ImportError.RequestFailed({ url, cause }),
 });
-if (responseResult.error !== null) return responseResult;
-
-if (!responseResult.data.ok) {
-	return ImportError.HttpFailed({
-		url,
-		status: responseResult.data.status,
-	});
-}
+if (error !== null) return Err(error);
+if (!response.ok) return ImportError.HttpFailed({ url, status: response.status });
 
 return tryAsync({
-	try: () => responseResult.data.json(),
+	try: () => response.json(),
 	catch: (cause) => ImportError.InvalidJson({ url, cause }),
 });
 ```
@@ -157,21 +148,8 @@ combined side effects atomic.
 
 ## Propagate Without Losing The Wrapper
 
-After destructuring, `error` is the raw `E`, not an `Err<E>`.
-
-```typescript
-const { data, error } = await loadUser(id);
-if (error !== null) return Err(error);
-
-return Ok(data);
-```
-
-When you kept the intact Result, return it directly:
-
-```typescript
-const result = await loadUser(id);
-if (result.error !== null) return result;
-```
+After destructuring, `error` is the raw `E`. Return `Err(error)` to propagate
+it. If the caller needs the unchanged Result, return `loadUser(id)` directly.
 
 ## Recover With A Concrete Success Type
 
@@ -203,8 +181,6 @@ const completedResult = Ok(undefined);
   does not validate either payload.
 - `unwrap`: return `data` or throw `error`; reserve it for an intentional
   exception boundary, tests, and scripts.
-- `resolve`: unwrap a Result or pass a plain value through; useful when an
-  adapter accepts either form.
 - `tapErr`: run a side effect for `Err` and return the original Result.
 - `partitionResults`: split Results into `oks` and `errs`; both arrays retain
   the Result wrappers.
