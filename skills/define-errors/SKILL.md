@@ -17,13 +17,13 @@ import {
 ## Core Rules
 
 1. All variants for a domain live in one `defineErrors` call — never spread across multiple calls
-2. The factory returns `{ message, ...fields }` — no `.withMessage()` or `.withContext()` chains
+2. The factory returns `{ message, ...fields }`
 3. `cause: unknown` is an input, not a field: read it into the message and leave it out of the return. Every field is JSON, and a caught value is not. Another wellcrafted error is, so it can be a field
 4. Call `messageOf(cause)` inside the factory, never at the call site
 5. Each call like `MyError.Variant({ ... })` returns `Err(...)` automatically
 6. Shadow the const with a same-name type using `InferErrors`
 7. Use `InferError<typeof MyError.Variant>` for a single variant's type
-8. Variant names describe the specific failure mode — never `Service`, `Error`, or `Failed`
+8. Variant names describe the specific failure mode — never a bare `Service`, `Error`, or `Failed`
 9. Aim for 2–5 variants per domain, each named by failure mode
 
 See also: `result-types` skill for `trySync`/`tryAsync` wrapping patterns.
@@ -115,15 +115,7 @@ type TimeoutError = InferError<typeof HttpError.Timeout>;
 Each layer defines its own error vocabulary. A factory takes what was caught as `cause`, reads its message, and does not store it.
 
 ```typescript
-// Low-level: HTTP errors
-const HttpError = defineErrors({
-  Connection: ({ url, cause }: { url: string; cause: unknown }) => ({
-    message: `Failed to connect to ${url}: ${messageOf(cause)}`,
-    url,
-  }),
-});
-
-// High-level: the domain names its own failures
+// The domain names its own failures
 const UserError = defineErrors({
   FetchFailed: ({ userId, cause }: { userId: string; cause: unknown }) => ({
     message: `Failed to fetch user ${userId}: ${messageOf(cause)}`,
@@ -139,16 +131,6 @@ const { data, error } = await tryAsync({
 ```
 
 See also: `patterns` skill for service layer architecture with error composition.
-
-## Type Extraction
-
-```typescript
-// Full union type for all variants
-type HttpError = InferErrors<typeof HttpError>;
-
-// Single variant type
-type ConnectionError = InferError<typeof HttpError.Connection>;
-```
 
 ## Anti-Patterns
 
