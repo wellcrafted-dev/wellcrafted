@@ -17,7 +17,7 @@ This library provides delightful TypeScript utilities including:
 import { Result, Ok, Err, isOk, isErr, trySync, tryAsync } from "wellcrafted/result";
 
 // Error utilities
-import { defineErrors, type InferError, type AnyTaggedError, extractErrorMessage } from "wellcrafted/error";
+import { defineErrors, type InferError, type AnyTaggedError, messageOf } from "wellcrafted/error";
 
 // Brand types
 import { type Brand } from "wellcrafted/brand";
@@ -75,7 +75,7 @@ if (isOk(result)) {
 // Define an error type with defineErrors
 const { ValidationError } = defineErrors({
   ValidationError: ({ cause }: { cause: unknown }) => ({
-    message: `JSON parsing failed: ${extractErrorMessage(cause)}`,
+    message: `JSON parsing failed: ${messageOf(cause)}`,
   }),
 });
 

@@ -53,13 +53,13 @@ The application decides where events go at the point where it wires services tog
 A `defineErrors` factory already returns an `Err`. You can pass that wrapper straight to the logger, or pass `result.error` after narrowing a Result:
 
 ```typescript
-import { defineErrors, extractErrorMessage } from 'wellcrafted/error';
+import { defineErrors, messageOf } from 'wellcrafted/error';
 import { createLogger } from 'wellcrafted/logger';
 import { tryAsync } from 'wellcrafted/result';
 
 const UploadError = defineErrors({
   Failed: ({ fileName, cause }: { fileName: string; cause: unknown }) => ({
-    message: `Upload of ${fileName} failed: ${extractErrorMessage(cause)}`,
+    message: `Upload of ${fileName} failed: ${messageOf(cause)}`,
     fileName,
   }),
 });

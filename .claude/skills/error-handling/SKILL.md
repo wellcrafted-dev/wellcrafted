@@ -52,7 +52,7 @@ const syncResult = trySync({
 	catch: (error) => {
 		// For recoverable errors, return Ok with fallback value
 		return Ok('fallback-value');
-		// For unrecoverable errors, pass the raw cause — the constructor handles extractErrorMessage
+		// For unrecoverable errors, pass the raw cause — the constructor handles messageOf
 		return CompletionError.ConnectionFailed({ cause: error });
 	},
 });
@@ -66,14 +66,14 @@ const syncResult = trySync({
 4. **Match return types** - If the try block returns `T`, the catch should return `Ok<T>` for graceful handling
 5. **Use Ok(undefined) for void** - When the function returns void, use `Ok(undefined)` in the catch
 6. **Return Err for propagation** - Use custom error constructors that return `Err` when you want to propagate the error
-7. **Transform cause in the constructor, not the call site** - When wrapping a caught error, pass the raw error as `cause: unknown` and let the `defineErrors` constructor call `extractErrorMessage(cause)` inside its message template. Don't call `extractErrorMessage` at the call site. This centralizes message extraction where the message is composed:
+7. **Transform cause in the constructor, not the call site** - When wrapping a caught error, pass the raw error as `cause: unknown` and let the `defineErrors` constructor call `messageOf(cause)` inside its message template. Don't call `messageOf` at the call site. This centralizes message extraction where the message is composed:
 
 ```typescript
-// ✅ GOOD: cause: error at call site, extractErrorMessage in constructor
+// ✅ GOOD: cause: error at call site, messageOf in constructor
 catch: (error) => CompletionError.ConnectionFailed({ cause: error })
 
-// ❌ BAD: extractErrorMessage at call site, string passed to constructor
-catch: (error) => CompletionError.ConnectionFailed({ underlyingError: extractErrorMessage(error) })
+// ❌ BAD: messageOf at call site, string passed to constructor
+catch: (error) => CompletionError.ConnectionFailed({ underlyingError: messageOf(error) })
 ```
 
 8. **CRITICAL: Wrap destructured errors with Err()** - When you destructure `{ data, error }` from tryAsync/trySync, the `error` variable is the raw error value, NOT wrapped in `Err`. You must wrap it before returning:
@@ -135,7 +135,7 @@ const { data: content } = await tryAsync({
 });
 
 // EITHER: Error propagation (works with both)
-// Pass the raw caught error as cause — the defineErrors constructor calls extractErrorMessage
+// Pass the raw caught error as cause — the defineErrors constructor calls messageOf
 const { data, error } = await tryAsync({
 	try: () => criticalOperation(),
 	catch: (error) =>
@@ -261,7 +261,7 @@ const { data: mediaRecorder, error: recorderError } = trySync({
 **Minimal wrap with immediate return:**
 
 ```typescript
-// From device-stream.ts — cause: error at call site, extractErrorMessage in constructor
+// From device-stream.ts — cause: error at call site, messageOf in constructor
 async function getStreamForDeviceIdentifier(
 	deviceIdentifier: DeviceIdentifier,
 ) {

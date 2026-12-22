@@ -8,7 +8,7 @@ description: Define typed, serializable error variants with defineErrors from we
 ```typescript
 import {
   defineErrors,
-  extractErrorMessage,
+  messageOf,
   type InferErrors,
   type InferError,
 } from 'wellcrafted/error';
@@ -19,7 +19,7 @@ import {
 1. All variants for a domain live in one `defineErrors` call — never spread across multiple calls
 2. The factory returns `{ message, ...fields }` — no `.withMessage()` or `.withContext()` chains
 3. `cause: unknown` is an input, not a field: read it into the message and leave it out of the return. Every field is JSON, and a caught value is not. Another wellcrafted error is, so it can be a field
-4. Call `extractErrorMessage(cause)` inside the factory, never at the call site
+4. Call `messageOf(cause)` inside the factory, never at the call site
 5. Each call like `MyError.Variant({ ... })` returns `Err(...)` automatically
 6. Shadow the const with a same-name type using `InferErrors`
 7. Use `InferError<typeof MyError.Variant>` for a single variant's type
@@ -63,24 +63,24 @@ return DbError.NotFound({ table: 'users', id: '123' });
 // error.id      → "123"
 ```
 
-### Cause wrapping — extractErrorMessage inside the factory
+### Cause wrapping — messageOf inside the factory
 
 ```typescript
-import { extractErrorMessage } from 'wellcrafted/error';
+import { messageOf } from 'wellcrafted/error';
 
 const FileError = defineErrors({
   ReadFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
-    message: `Failed to read '${path}': ${extractErrorMessage(cause)}`,
+    message: `Failed to read '${path}': ${messageOf(cause)}`,
     path,
   }),
   WriteFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
-    message: `Failed to write '${path}': ${extractErrorMessage(cause)}`,
+    message: `Failed to write '${path}': ${messageOf(cause)}`,
     path,
   }),
 });
 type FileError = InferErrors<typeof FileError>;
 
-// Call site — pass the raw caught error, never call extractErrorMessage here
+// Call site — pass the raw caught error, never call messageOf here
 catch: (error) => FileError.ReadFailed({ path: '/tmp/config.json', cause: error }),
 ```
 
@@ -89,7 +89,7 @@ catch: (error) => FileError.ReadFailed({ path: '/tmp/config.json', cause: error 
 ```typescript
 const HttpError = defineErrors({
   Connection: ({ url, cause }: { url: string; cause: unknown }) => ({
-    message: `Failed to connect to ${url}: ${extractErrorMessage(cause)}`,
+    message: `Failed to connect to ${url}: ${messageOf(cause)}`,
     url,
   }),
   Timeout: ({ url, ms }: { url: string; ms: number }) => ({
@@ -98,7 +98,7 @@ const HttpError = defineErrors({
     ms,
   }),
   Response: ({ status, body }: { status: number; body: unknown }) => ({
-    message: `HTTP ${status}: ${extractErrorMessage(body)}`,
+    message: `HTTP ${status}: ${messageOf(body)}`,
     status,
     body,
   }),
@@ -118,7 +118,7 @@ Each layer defines its own error vocabulary. A factory takes what was caught as 
 // Low-level: HTTP errors
 const HttpError = defineErrors({
   Connection: ({ url, cause }: { url: string; cause: unknown }) => ({
-    message: `Failed to connect to ${url}: ${extractErrorMessage(cause)}`,
+    message: `Failed to connect to ${url}: ${messageOf(cause)}`,
     url,
   }),
 });
@@ -126,7 +126,7 @@ const HttpError = defineErrors({
 // High-level: the domain names its own failures
 const UserError = defineErrors({
   FetchFailed: ({ userId, cause }: { userId: string; cause: unknown }) => ({
-    message: `Failed to fetch user ${userId}: ${extractErrorMessage(cause)}`,
+    message: `Failed to fetch user ${userId}: ${messageOf(cause)}`,
     userId,
   }),
 });
@@ -166,13 +166,13 @@ const HttpError = defineErrors({
 });
 ```
 
-### extractErrorMessage at the call site
+### messageOf at the call site
 
 ```typescript
 // WRONG — call site does message extraction
-catch: (error) => MyError.Failed({ message: extractErrorMessage(error) });
+catch: (error) => MyError.Failed({ message: messageOf(error) });
 
-// CORRECT — pass raw cause, factory calls extractErrorMessage
+// CORRECT — pass raw cause, factory calls messageOf
 catch: (error) => MyError.Failed({ cause: error });
 ```
 
@@ -191,7 +191,7 @@ const UserError = defineErrors({
     email,
   }),
   CreateFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to create user: ${extractErrorMessage(cause)}`,
+    message: `Failed to create user: ${messageOf(cause)}`,
   }),
 });
 ```
@@ -202,7 +202,7 @@ const UserError = defineErrors({
 // WRONG — one variant with an operation string hides failure modes
 const DbError = defineErrors({
   Failed: ({ operation, cause }: { operation: string; cause: unknown }) => ({
-    message: `Failed to ${operation}: ${extractErrorMessage(cause)}`,
+    message: `Failed to ${operation}: ${messageOf(cause)}`,
     operation,
   }),
 });
@@ -210,10 +210,10 @@ const DbError = defineErrors({
 // CORRECT — each operation is its own variant
 const DbError = defineErrors({
   QueryFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Query failed: ${extractErrorMessage(cause)}`,
+    message: `Query failed: ${messageOf(cause)}`,
   }),
   InsertFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Insert failed: ${extractErrorMessage(cause)}`,
+    message: `Insert failed: ${messageOf(cause)}`,
   }),
 });
 ```

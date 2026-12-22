@@ -1,6 +1,6 @@
 ---
 name: define-errors
-description: How to define and use defineErrors from wellcrafted. Use when creating new error types, updating error definitions, or reviewing error patterns. Covers variant factories, extractErrorMessage for cause, InferErrors/InferError for types, and call site patterns.
+description: How to define and use defineErrors from wellcrafted. Use when creating new error types, updating error definitions, or reviewing error patterns. Covers variant factories, messageOf for cause, InferErrors/InferError for types, and call site patterns.
 metadata:
   author: epicenter
   version: '3.0'
@@ -13,7 +13,7 @@ metadata:
 ```typescript
 import {
   defineErrors,
-  extractErrorMessage,
+  messageOf,
   type InferErrors,
   type InferError,
 } from 'wellcrafted/error';
@@ -24,7 +24,7 @@ import {
 1. All variants for a domain live in **one `defineErrors` call** — never spread them across multiple calls
 2. The factory function **returns `{ message, ...fields }`** — that is the entire API; no `.withMessage()`, `.withContext()`, or `.withCause()` chains
 3. **`cause: unknown`** is an input, not a field: accept it, read it into the message, and leave it out of the return object. Every field is JSON, and a caught value is not. Another wellcrafted error is, so it can be a field
-4. **Call `extractErrorMessage(cause)` inside the factory**, never at the call site
+4. **Call `messageOf(cause)` inside the factory**, never at the call site
 5. Each call like `MyError.Variant({ ... })` **returns `Err(...)` automatically** — no separate `FooErr` pair
 6. **Shadow the const with a same-name type** using `InferErrors` — `const FooError` / `type FooError`
 7. Use `InferError<typeof FooError.Variant>` to extract a single variant's type when needed
@@ -66,22 +66,22 @@ return DbError.NotFound({ table: 'users', id: '123' });
 // error.id      → "123"
 ```
 
-### 3. Variant with cause — extractErrorMessage inside the factory
+### 3. Variant with cause — messageOf inside the factory
 
 ```typescript
-import { extractErrorMessage } from 'wellcrafted/error';
+import { messageOf } from 'wellcrafted/error';
 
 export const FfmpegError = defineErrors({
   CompressFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to compress audio: ${extractErrorMessage(cause)}`,
+    message: `Failed to compress audio: ${messageOf(cause)}`,
   }),
   VerifyFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to verify temp file: ${extractErrorMessage(cause)}`,
+    message: `Failed to verify temp file: ${messageOf(cause)}`,
   }),
 });
 export type FfmpegError = InferErrors<typeof FfmpegError>;
 
-// Call site — pass the raw caught error, never call extractErrorMessage here
+// Call site — pass the raw caught error, never call messageOf here
 catch: (error) => FfmpegError.CompressFailed({ cause: error }),
 ```
 
@@ -90,7 +90,7 @@ catch: (error) => FfmpegError.CompressFailed({ cause: error }),
 ```typescript
 export const DeviceStreamError = defineErrors({
   PermissionDenied: ({ cause }: { cause: unknown }) => ({
-    message: `Microphone permission denied. ${extractErrorMessage(cause)}`,
+    message: `Microphone permission denied. ${messageOf(cause)}`,
   }),
   DeviceConnectionFailed: ({
     deviceId,
@@ -99,7 +99,7 @@ export const DeviceStreamError = defineErrors({
     deviceId: string;
     cause: unknown;
   }) => ({
-    message: `Unable to connect to device '${deviceId}'. ${extractErrorMessage(cause)}`,
+    message: `Unable to connect to device '${deviceId}'. ${messageOf(cause)}`,
     deviceId,
   }),
   NoDevicesFound: () => ({
@@ -118,15 +118,15 @@ type NoDevicesFoundError = InferError<typeof DeviceStreamError.NoDevicesFound>;
 ```typescript
 export const FsError = defineErrors({
   ReadFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
-    message: `Failed to read '${path}': ${extractErrorMessage(cause)}`,
+    message: `Failed to read '${path}': ${messageOf(cause)}`,
     path,
   }),
   WriteFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
-    message: `Failed to write '${path}': ${extractErrorMessage(cause)}`,
+    message: `Failed to write '${path}': ${messageOf(cause)}`,
     path,
   }),
   DeleteFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
-    message: `Failed to delete '${path}': ${extractErrorMessage(cause)}`,
+    message: `Failed to delete '${path}': ${messageOf(cause)}`,
     path,
   }),
 });
@@ -155,9 +155,9 @@ const { FooError, FooErr } = createTaggedError('FooError')
   .withContext<{ id: string }>()
   .withMessage(({ context }) => `Not found: ${context.id}`);
 
-// WRONG — calling extractErrorMessage at the call site
-catch: (error) => MyError.Failed({ message: extractErrorMessage(error) });
-// CORRECT — pass raw cause, call extractErrorMessage inside the factory
+// WRONG — calling messageOf at the call site
+catch: (error) => MyError.Failed({ message: messageOf(error) });
+// CORRECT — pass raw cause, call messageOf inside the factory
 catch: (error) => MyError.Failed({ cause: error });
 
 // WRONG — one defineErrors per variant (defeats the namespace grouping)
@@ -188,7 +188,7 @@ const RecorderError = defineErrors({
 const RecorderError = defineErrors({
   AlreadyRecording: () => ({ message: 'A recording is already in progress' }),
   PermissionDenied: ({ cause }: { cause: unknown }) => ({
-    message: `Microphone permission denied. ${extractErrorMessage(cause)}`,
+    message: `Microphone permission denied. ${messageOf(cause)}`,
   }),
   DeviceNotFound: ({ deviceId }: { deviceId: string }) => ({
     message: `Device not found: ${deviceId}`,
@@ -199,7 +199,7 @@ const RecorderError = defineErrors({
 // WRONG — generic catch-all with operation string (hides failure modes behind a parameter)
 const FfmpegError = defineErrors({
   Service: ({ operation, cause }: { operation: string; cause: unknown }) => ({
-    message: `Failed to ${operation}: ${extractErrorMessage(cause)}`,
+    message: `Failed to ${operation}: ${messageOf(cause)}`,
     operation,
   }),
 });
@@ -207,10 +207,10 @@ const FfmpegError = defineErrors({
 // CORRECT — each operation is its own variant
 const FfmpegError = defineErrors({
   CompressFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to compress audio: ${extractErrorMessage(cause)}`,
+    message: `Failed to compress audio: ${messageOf(cause)}`,
   }),
   VerifyFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to verify temp file: ${extractErrorMessage(cause)}`,
+    message: `Failed to verify temp file: ${messageOf(cause)}`,
   }),
 });
 
@@ -222,10 +222,10 @@ const RecorderError = defineErrors({
 const RecorderError = defineErrors({
   AlreadyRecording: () => ({ message: 'A recording is already in progress' }),
   InitFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to initialize recorder: ${extractErrorMessage(cause)}`,
+    message: `Failed to initialize recorder: ${messageOf(cause)}`,
   }),
   StreamAcquisition: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to acquire recording stream: ${extractErrorMessage(cause)}`,
+    message: `Failed to acquire recording stream: ${messageOf(cause)}`,
   }),
 });
 ```

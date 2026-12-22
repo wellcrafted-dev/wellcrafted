@@ -54,7 +54,7 @@ Here is the pattern in shipping code, lightly trimmed from [Whispering](https://
 ```typescript
 import {
   defineErrors,
-  extractErrorMessage,
+  messageOf,
   type InferErrors,
 } from "wellcrafted/error";
 import { type Result, tryAsync } from "wellcrafted/result";
@@ -67,7 +67,7 @@ export const ElevenLabsError = defineErrors({
     maxMb,
   }),
   Unexpected: ({ cause }: { cause: unknown }) => ({
-    message: extractErrorMessage(cause),
+    message: messageOf(cause),
   }),
 });
 export type ElevenLabsError = InferErrors<typeof ElevenLabsError>;
@@ -121,7 +121,7 @@ const UserError = defineErrors({
     email,
   }),
   CreateFailed: ({ email, cause }: { email: string; cause: unknown }) => ({
-    message: `Failed to create user ${email}: ${extractErrorMessage(cause)}`,
+    message: `Failed to create user ${email}: ${messageOf(cause)}`,
     email,
   }),
 });
@@ -167,7 +167,7 @@ const { data: items } = trySync({
 
 ## Compose across layers
 
-Each layer defines its own vocabulary. A factory takes what was caught as `cause` and reads its message with `extractErrorMessage`, so call sites stay clean. You propagate with a plain `if (error) return` (there is no `?` operator; see [what you give up](#what-you-give-up)).
+Each layer defines its own vocabulary. A factory takes what was caught as `cause` and reads its message with `messageOf`, so call sites stay clean. You propagate with a plain `if (error) return` (there is no `?` operator; see [what you give up](#what-you-give-up)).
 
 ```typescript
 async function getUser(userId: string): Promise<Result<User, UserServiceError>> {
@@ -279,7 +279,7 @@ From `wellcrafted/result`:
 From `wellcrafted/error`:
 
 - `defineErrors(config)`: define a namespace of error variant factories
-- `extractErrorMessage(value)`: pull a readable string out of any `unknown`
+- `messageOf(value)`: pull a readable string out of any `unknown`
 - `InferErrors<typeof MyError>`: the union of all variants; `InferError<typeof MyError.Variant>`: one variant
 
 Less common but there when you need them: `isOk` / `isErr` type guards, `unwrap` (extract or throw), and `partitionResults` (split an array of Results).

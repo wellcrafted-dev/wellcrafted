@@ -3,7 +3,7 @@
  * A logger destination failure must not replace the Result being propagated.
  */
 import { describe, expect, spyOn, test } from "bun:test";
-import { defineErrors, extractErrorMessage } from "../error/index.js";
+import { defineErrors, messageOf } from "../error/index.js";
 import { createLogger } from "../logger/create-logger.js";
 import { memorySink } from "../logger/memory-sink.js";
 import { tryAsync } from "./index.js";
@@ -11,7 +11,7 @@ import { tapErr } from "./tap-err.js";
 
 const TestError = defineErrors({
 	Boom: ({ cause }: { cause: unknown }) => ({
-		message: `boom: ${extractErrorMessage(cause)}`,
+		message: `boom: ${messageOf(cause)}`,
 	}),
 	Bad: ({ path }: { path: string }) => ({
 		message: `bad at ${path}`,

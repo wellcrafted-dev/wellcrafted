@@ -137,7 +137,7 @@ Each variant has exactly the fields that matter for that failure mode, all requi
 
 ### 4. Pre-Formatted Input (Let the Constructor Own Formatting)
 
-The field's type is `string`, but the call site is calling `extractErrorMessage()` or `String()` to produce it. The constructor should accept the raw data and own the conversion.
+The field's type is `string`, but the call site is calling `messageOf()` or `String()` to produce it. The constructor should accept the raw data and own the conversion.
 
 ```typescript
 // Anti-pattern: call site does the formatting
@@ -151,7 +151,7 @@ const HttpError = defineErrors({
 // Call site extracts the message:
 HttpError.Response({
   status: response.status,
-  bodyMessage: extractErrorMessage(await response.json()),
+  bodyMessage: messageOf(await response.json()),
 });
 ```
 
@@ -162,7 +162,7 @@ The `bodyMessage: string` type is a lie: the real data is `unknown` (an unparsed
 ```typescript
 const HttpError = defineErrors({
   Response: ({ response, body }: { response: { status: number }; body: unknown }) => ({
-    message: `HTTP ${response.status}: ${extractErrorMessage(body)}`,
+    message: `HTTP ${response.status}: ${messageOf(body)}`,
     status: response.status, body,
   }),
 });
@@ -171,7 +171,7 @@ const HttpError = defineErrors({
 HttpError.Response({ response, body: await response.json() });
 ```
 
-**The principle:** Transform raw data in the constructor, not the call site. If a field's type is `string` but the call site is calling `extractErrorMessage()` or `String()` to produce it, the type should be `unknown` and the constructor should own that conversion.
+**The principle:** Transform raw data in the constructor, not the call site. If a field's type is `string` but the call site is calling `messageOf()` or `String()` to produce it, the type should be `unknown` and the constructor should own that conversion.
 
 ### 5. Decomposed Object (Pass the Whole Thing)
 
@@ -181,7 +181,7 @@ The call site is extracting fields from an object and passing them individually.
 // Anti-pattern: call site decomposes the response
 const HttpError = defineErrors({
   Response: ({ status, body }: { status: number; body: unknown }) => ({
-    message: `HTTP ${status}: ${extractErrorMessage(body)}`,
+    message: `HTTP ${status}: ${messageOf(body)}`,
     status, body,
   }),
 });
@@ -195,7 +195,7 @@ HttpError.Response({ status: response.status, body: await response.json() });
 ```typescript
 const HttpError = defineErrors({
   Response: ({ response, body }: { response: { status: number }; body: unknown }) => ({
-    message: `HTTP ${response.status}: ${extractErrorMessage(body)}`,
+    message: `HTTP ${response.status}: ${messageOf(body)}`,
     status: response.status, body,
   }),
 });
@@ -240,7 +240,7 @@ const ApiError = defineErrors({
 
 These six categories are independent checks. A single field can have multiple smells stacked on top of each other. For example, a `bodyMessage?: string` parameter might have **three** problems at once:
 
-1. **Wrong type** (category 4): `string` instead of `unknown`, with the call site calling `extractErrorMessage()`
+1. **Wrong type** (category 4): `string` instead of `unknown`, with the call site calling `messageOf()`
 2. **Wrong decomposition** (category 5): extracting `.status` from a response instead of passing the response
 3. **Wrong optionality** (category 1): marked `?` but always passed
 

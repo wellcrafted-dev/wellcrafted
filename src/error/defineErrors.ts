@@ -20,14 +20,14 @@ import type {
  * ```ts
  * const HttpError = defineErrors({
  *   Connection: ({ cause }: { cause: unknown }) => ({
- *     message: `Failed to connect: ${extractErrorMessage(cause)}`,
+ *     message: `Failed to connect: ${messageOf(cause)}`,
  *   }),
  *   Response: ({ status }: { status: number; bodyMessage?: string }) => ({
  *     message: `HTTP ${status}`,
  *     status,
  *   }),
  *   Parse: ({ cause }: { cause: unknown }) => ({
- *     message: `Failed to parse response body: ${extractErrorMessage(cause)}`,
+ *     message: `Failed to parse response body: ${messageOf(cause)}`,
  *   }),
  * });
  *
@@ -41,7 +41,7 @@ import type {
  *
  * - `enum HttpError` → `const HttpError = defineErrors(...)`
  * - Variant `Connection { cause: String }` → key `Connection: ({ cause }: { cause: unknown }) => (...)`
- * - `#[error("Failed: {cause}")]` → `` message: `Failed: ${extractErrorMessage(cause)}` ``
+ * - `#[error("Failed: {cause}")]` → `` message: `Failed: ${messageOf(cause)}` ``
  * - `HttpError::Connection { ... }` → `HttpError.Connection({ ... })`
  * - `match error { Connection { .. } => }` → `switch (error.name) { case 'Connection': }`
  *
