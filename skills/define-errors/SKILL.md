@@ -100,7 +100,6 @@ const HttpError = defineErrors({
   Response: ({ status, body }: { status: number; body: unknown }) => ({
     message: `HTTP ${status}: ${messageOf(body)}`,
     status,
-    body,
   }),
 });
 type HttpError = InferErrors<typeof HttpError>;
