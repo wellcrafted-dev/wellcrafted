@@ -1,91 +1,107 @@
 ---
-title: wellcrafted
-description: 'Tagged errors and Result types as plain objects. Under 2KB, zero dependencies.'
+title: Start
+description: "Return a failure as plain data, so the caller can check it, log it or send it as it is."
 ---
-
-import { Card, CardGroup } from '@mintlify/components'
 
 # wellcrafted
 
-Tagged errors and Result types as plain objects. Under 2KB, zero dependencies.
+wellcrafted lets a TypeScript function return its failure as plain data, so the caller can check it, log it or send it as it is.
 
-wellcrafted gives you a Rust-inspired `Result` type and a `defineErrors` helper that puts the errors a function can return into its signature, instead of hiding them behind `throw`. The errors are plain frozen objects, so they survive `JSON.stringify`, a Web Worker, or an IPC boundary intact.
+A thrown error loses its type the moment it is caught: you get `catch (error: unknown)` and guess. It also travels badly. `JSON.stringify(new Error("boom"))` is `{}`, so the message is gone by the time it reaches a log line, a worker or another process.
 
-If you just want the fast tour, the [README](https://github.com/wellcrafted-dev/wellcrafted) covers what, why, and how in one screen. These pages go deeper.
+## Install
 
-<CardGroup>
-  <Card title="Quick Start" icon="rocket" href="/getting-started/quick-start">
-    The essential patterns, in five minutes
-  </Card>
-  <Card title="Result Pattern" icon="code-branch" href="/core/result-pattern">
-    A deep dive into the Result type
-  </Card>
-  <Card title="Examples" icon="code" href="/patterns/real-world">
-    Real-world implementations
-  </Card>
-</CardGroup>
-
-## The problem it solves
-
-Nothing in this signature tells you what can go wrong:
-
-```typescript
-// Which of these throws, and with what?
-async function saveUser(user: User): Promise<void> {
-  await validate(user);
-  await checkPermissions();
-  await database.save(user);
-}
+```bash
+npm install wellcrafted
 ```
 
-With a `Result` return type, every failure is in the type, and the caller has to deal with it:
+## From a throw to a handled result
 
 ```typescript
-async function saveUser(
-  user: User,
-): Promise<Result<void, ValidationError | AuthError | DatabaseError>> {
-  const validation = await validate(user);
-  if (validation.error) return validation;
+import { defineErrors, messageOf } from "wellcrafted/error";
+import { tryAsync } from "wellcrafted/result";
 
-  const auth = await checkPermissions();
-  if (auth.error) return auth;
+// 1. Name the ways this can fail. The key becomes error.name.
+const ConfigError = defineErrors({
+  NotReadable: ({ path, cause }: { path: string; cause: unknown }) => ({
+    message: `Could not read ${path}: ${messageOf(cause)}`,
+    path,
+  }),
+});
 
-  return database.save(user);
+// 2. Wrap the one call that can throw.
+const { data: text, error } = await tryAsync({
+  try: () => readFile("config.json", "utf8"),
+  catch: (cause) => ConfigError.NotReadable({ path: "config.json", cause }),
+});
+
+// 3. Check the error. After this line, text is a string.
+if (error) {
+  console.error(error.message, error.path);
+  return;
 }
+use(text);
 ```
 
-The core is about fifty lines of code you can read in one sitting. There is no runtime, no generators, and no pipe operators: just `{ data, error }`, `async/await`, and `switch`.
+`error` is `{ name: "NotReadable"; message: string; path: string }`, a frozen plain object. It prints, logs and crosses a network exactly as it is.
 
-## The primitives
+## The same thing in a function
 
-<CardGroup>
-  <Card title="Result Type" icon="shield-check" href="/core/result-pattern">
-    Explicit success and failure states you check with `{ data, error }`
-  </Card>
-  <Card title="Tagged Errors" icon="tags" href="/core/error-system">
-    `defineErrors` variants: structured, serializable, switchable on `name`
-  </Card>
-  <Card title="Brand Types" icon="fingerprint" href="/core/brand-types">
-    Distinct types from primitives, caught at compile time
-  </Card>
-</CardGroup>
+A function says how it can fail in its return type, and the caller handles each case by name:
 
-## Why it works this way
+```typescript
+import { defineErrors, messageOf, type InferErrors } from "wellcrafted/error";
+import { type Result, tryAsync } from "wellcrafted/result";
 
-`defineErrors` is modeled on Rust's [thiserror](https://docs.rs/thiserror): name the handful of things that can go wrong in a domain, up front, as data. The rest of the design follows from picking shapes you already know (`{ data, error }` from Supabase and SvelteKit) over inventing new ones.
+const TranscribeError = defineErrors({
+  MissingApiKey: () => ({ message: "An API key is required" }),
+  FileTooLarge: ({ sizeMb, maxMb }: { sizeMb: number; maxMb: number }) => ({
+    message: `File is ${sizeMb.toFixed(1)}MB, over the ${maxMb}MB limit`,
+    sizeMb,
+    maxMb,
+  }),
+  Unexpected: ({ cause }: { cause: unknown }) => ({
+    message: messageOf(cause),
+  }),
+});
+type TranscribeError = InferErrors<typeof TranscribeError>;
 
-Read more on the [design principles](/philosophy/design-principles), the [Rust inspiration](/philosophy/rust-inspiration) behind `defineErrors`, and why we lean on [developer experience](/philosophy/developer-experience) over machinery.
+async function transcribe(
+  audio: Blob,
+  apiKey: string,
+): Promise<Result<string, TranscribeError>> {
+  if (!apiKey) return TranscribeError.MissingApiKey();
 
-## Going further
+  const sizeMb = audio.size / (1024 * 1024);
+  if (sizeMb > 1000) return TranscribeError.FileTooLarge({ sizeMb, maxMb: 1000 });
 
-<CardGroup>
-  <Card title="Service Architecture" icon="layer-group" href="/patterns/service-layer">
-    Layered services that each own their error vocabulary
-  </Card>
-  <Card title="TanStack Query" icon="plug" href="/integrations/tanstack-query">
-    Result-returning queries and mutations, reactive or imperative
-  </Card>
-  <Card title="Migrating from try/catch" icon="arrows-rotate" href="/migration/from-try-catch">
-    Adopt it one function at a time
-  </Card>
-</CardGroup>
+  return tryAsync({
+    try: () => callTheService(apiKey, audio),
+    catch: (cause) => TranscribeError.Unexpected({ cause }),
+  });
+}
+
+const { data: transcript, error } = await transcribe(audio, apiKey);
+if (error) {
+  switch (error.name) {
+    case "MissingApiKey":
+      return promptForKey();
+    case "FileTooLarge":
+      return warn(`Audio is too large: ${error.sizeMb}MB`);
+    case "Unexpected":
+      return report(error.message);
+  }
+}
+show(transcript);
+```
+
+Code you have not wrapped keeps throwing as before, so you can adopt this one function at a time.
+
+## Where to go next
+
+- [Errors](/errors): `defineErrors`, the rule that every field is JSON, and `messageOf`.
+- [Results](/results): `Ok`, `Err`, `tryAsync`, `trySync`, and passing a failure up.
+- [Logging](/logging): a small logger that takes your errors directly.
+- [Queries](/queries): using Result-returning functions with TanStack Query.
+- [Small tools](/tools): `parseJson`, test helpers, `once`, `Brand`, and schemas for Results.
+- [Why](/why): the reasoning behind the design, and what you give up.

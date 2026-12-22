@@ -1,0 +1,88 @@
+---
+title: Queries
+description: "Use Result-returning functions with TanStack Query without throwing by hand."
+---
+
+Your functions return a Result. TanStack Query expects a function that returns data or throws. `wellcrafted/query` converts between the two, so a failure keeps its type all the way to the screen.
+
+```bash
+npm install wellcrafted @tanstack/query-core
+```
+
+`@tanstack/query-core` is an optional peer dependency (`^5.102.0`). `@tanstack/react-query` and `@tanstack/svelte-query` already bring it.
+
+## Give functions a key
+
+`keyed` takes a namespace and a set of functions, and gives each one a cache key made of the namespace and its own name:
+
+```typescript
+import { keyed } from "wellcrafted/query";
+
+export const users = keyed(["users"], {
+  get: userService.get,
+  list: userService.list,
+  update: userService.update,
+});
+
+users.get.key; // ["users", "get"]
+```
+
+Each entry is still the function you passed. Calling `users.get({ id })` returns its Result as before.
+
+## Read with `query`, write with `mutation`
+
+Where you use a keyed function decides how it runs:
+
+```typescript
+import { mutation, query } from "wellcrafted/query";
+
+// Svelte
+const user = createQuery(() => query(users.get, { id }));
+const update = createMutation(() => mutation(users.update));
+
+// React
+const user = useQuery(query(users.get, { id }));
+const update = useMutation(mutation(users.update));
+
+update.mutate({ id, name: "Ada" });
+```
+
+`query` and `mutation` return ordinary TanStack options. An `Ok` becomes the data, an `Err` goes to TanStack's error channel, and `user.error` has your error type.
+
+Use `query` only for something safe to repeat, because TanStack refetches on its own. Use `mutation` for every write, even one that returns the updated record.
+
+A plain call, `await users.update(input)`, skips the client: no cache, no refresh of what is on screen. Run a write through `mutation` whenever a screen shows the data it changes.
+
+## Refresh after every write
+
+A good default is one rule on the client: when any mutation settles, mark every query stale.
+
+```typescript
+import { MutationCache, QueryClient } from "@tanstack/query-core";
+
+const queryClient = new QueryClient({
+  mutationCache: new MutationCache({
+    onSettled: (_data, _error, _variables, _rollback, _mutation, { client }) =>
+      client.invalidateQueries(),
+  }),
+});
+```
+
+Queries on screen refetch, and the rest refetch when next used. You can narrow this later for a write whose refetch is expensive.
+
+## Outside a component
+
+`runQuery` and `runMutation` run the same options through a client and hand you a Result again, for event handlers and workflows:
+
+```typescript
+import { runMutation, runQuery } from "wellcrafted/query";
+
+const { data: user, error } = await runQuery(queryClient, query(users.get, { id }));
+const { error: saveError } = await runMutation(queryClient, mutation(users.update), { id, name: "Ada" });
+```
+
+`runQuery`'s error can also be TanStack's `CancelledError`, when the query is cancelled mid-flight.
+
+## The full reference
+
+The [query README](https://github.com/wellcrafted-dev/wellcrafted/blob/main/src/query/README.md) has the rest: how keys are built, defaults by key, optimistic updates, mutations that take turns, `resultQueryOptions` and `resultMutationOptions` for a key you write yourself, testing, and migrating from earlier versions.

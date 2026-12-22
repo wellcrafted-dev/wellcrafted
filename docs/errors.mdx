@@ -1,0 +1,129 @@
+---
+title: Errors
+description: "Name the ways a function can fail with defineErrors. Every error is plain JSON."
+---
+
+An error is a plain object with a `name`, a `message` and whatever fields you give it. Everything on it is JSON, so it can be logged, sent or stored exactly as it is.
+
+## Define them
+
+`defineErrors` takes one object. Each key is one way of failing, and its function returns the message and the fields:
+
+```typescript
+import { defineErrors, messageOf, type InferErrors } from "wellcrafted/error";
+
+const UserError = defineErrors({
+  AlreadyExists: ({ email }: { email: string }) => ({
+    message: `User ${email} already exists`,
+    email,
+  }),
+  CreateFailed: ({ email, cause }: { email: string; cause: unknown }) => ({
+    message: `Could not create ${email}: ${messageOf(cause)}`,
+    email,
+  }),
+  SignedOut: () => ({ message: "Sign in first" }),
+});
+type UserError = InferErrors<typeof UserError>;
+```
+
+Three things happen for you:
+
+- **The key becomes `name`.** `UserError.AlreadyExists({ email })` produces `{ name: "AlreadyExists", message: "...", email }`. Returning your own `name` is a compile error.
+- **Each variant returns an `Err`.** Return it straight from a function or from a `catch` handler; there is no wrapping step. See [Results](/results).
+- **The object is frozen.** Nobody downstream can change it.
+
+`InferErrors<typeof UserError>` is the union of every variant, for a function's return type. `InferError<typeof UserError.AlreadyExists>` is one variant.
+
+## Every field is JSON
+
+`defineErrors` refuses to compile a variant with a field that is not JSON, however deep it sits:
+
+```typescript
+defineErrors({
+  // Type error: a caught value is unknown
+  Caught: ({ cause }: { cause: unknown }) => ({ message: "x", cause }),
+  // Type error: a Date does not survive JSON.stringify
+  Stamped: ({ at }: { at: Date }) => ({ message: "x", at }),
+});
+```
+
+| Refused | Allowed |
+| --- | --- |
+| `unknown`, `any`, `object`, `{}` | strings, numbers, booleans, `null` |
+| `Date`, `Error`, functions | objects and arrays of those, tuples, interfaces |
+| class instances with methods, `Map`, `Set`, typed arrays | optional fields (JSON leaves out `undefined`) |
+| `bigint`, `symbol` | branded strings, enums, another wellcrafted error |
+
+For a date, store `date.toISOString()` or a number. For parsed JSON, type the field as `JsonValue` from `wellcrafted/json`.
+
+The check looks six levels into a field and trusts anything deeper, so a type that contains itself, such as a tree, still compiles.
+
+## A caught value goes into the message
+
+A caught value is `unknown`, and usually an `Error`, which serializes to `{}`. Take it as an input, read what it says with `messageOf`, and leave it off the error:
+
+```typescript
+ReadFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
+  message: `Could not read ${path}: ${messageOf(cause)}`,
+  path,
+}),
+```
+
+The call site passes the raw value and nothing else:
+
+```typescript
+catch: (cause) => FileError.ReadFailed({ path, cause }),
+```
+
+`messageOf(value)` always returns a string and never throws. An `Error`, or any object with a string `message`, gives that message. A string or other primitive is converted with `String`. Any other object is shown whole, as JSON, so nothing it says is dropped.
+
+If you need more than the message, such as an error code, pick it out by name and give it a field of its own, or better, a variant of its own.
+
+## One variant for each way of failing
+
+The caller handles a failure by switching on `name`. Anything the caller would need to tell apart belongs in the name, not in a field:
+
+```typescript
+// The caller has to inspect `reason` to know what happened
+Failed: ({ reason }: { reason: "timeout" | "refused" | "dns" }) => ({ ... }),
+
+// Each one is a name the caller can switch on
+Timeout: ({ ms }: { ms: number }) => ({ message: `Timed out after ${ms}ms`, ms }),
+Refused: ({ host }: { host: string }) => ({ message: `${host} refused the connection`, host }),
+```
+
+The same goes for a function that branches on its input to choose a message: each branch is its own variant. An optional field is right when the information is sometimes simply not available, such as a line number.
+
+## Handle them by name
+
+```typescript
+const { data: user, error } = await createUser(email);
+if (error) {
+  switch (error.name) {
+    case "AlreadyExists":
+      return showSignIn(error.email);
+    case "CreateFailed":
+      return report(error.message);
+    case "SignedOut":
+      return redirectToSignIn();
+    default:
+      error satisfies never; // a new variant fails to compile here until it is handled
+  }
+}
+```
+
+TypeScript narrows `error` in each case, so `error.email` is there only where it exists.
+
+## What goes on an error
+
+Put on an error what the person reading the message, or the code handling it, needs: the path, the id, the status. Name where a large or private thing lives; do not attach the thing itself. An error ends up in logs and on screens, and it should be safe there.
+
+## Reference
+
+From `wellcrafted/error`:
+
+- `defineErrors(config)`: define a set of error variants.
+- `messageOf(value)`: the message of a caught value, as a string.
+- `InferErrors<typeof X>`: the union of every variant of `X`.
+- `InferError<typeof X.Variant>`: one variant.
+- `AnyTaggedError`: `{ name: string; message: string }`, the least every error is.
