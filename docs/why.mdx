@@ -1,0 +1,41 @@
+---
+title: Why
+description: "The reasoning behind returning failures as plain data, and what you give up."
+---
+
+## Why return a failure instead of throwing it
+
+A function's signature says what it returns and nothing about what it throws. The caller finds out by reading the code or by watching it fail. And once a thrown value is caught, its type is gone: `catch (error: unknown)`.
+
+A returned failure is in the signature. `Promise<Result<User, UserError>>` tells the caller every way the call can fail, and the compiler will not let them use the user before they have checked.
+
+Throwing is still right for a bug: a broken assumption that no caller could handle. wellcrafted is for the failures you expect.
+
+## Why plain data and not classes
+
+An `Error` is a poor thing to send anywhere. `JSON.stringify(new Error("boom"))` is `{}`, because its fields are not enumerable. A custom subclass loses its class on the way through a worker, an IPC call or a network, and `instanceof` fails between two copies of the same package.
+
+A plain object has none of these problems. The error you create is the error that arrives: in a log line, in a response body, in a database row, in a test assertion.
+
+That only holds if everything on it is JSON, which is why `defineErrors` checks it, and why a caught value is read for its message and not kept. One field that serializes to `{}` would bring the problem back.
+
+## Why `name` and `message`
+
+Every JavaScript developer already knows what `.name` and `.message` mean on an error, and so do loggers, error pages and monitoring tools. Using the same two words means a wellcrafted error can go where an `Error` goes and be read the same way, with no new vocabulary to learn.
+
+`name` is what code switches on. `message` is what a person reads.
+
+## Why `{ data, error }` and not methods
+
+A Result with methods like `.map()` and `.andThen()` is a class, with the same travel problems as an `Error`, and it asks you to learn a second way to write control flow. Those methods come from languages that have operators and pattern matching to make them pleasant. TypeScript does not.
+
+`{ data, error }` is a shape you have probably used already, in Supabase, SvelteKit and TanStack Query. You destructure it, check `error`, and carry on with `if`, `return` and `switch`.
+
+## What you give up
+
+- **No shortcut for passing a failure up.** You write `if (error) return Err(error)` at each step.
+- **No exhaustive `switch` by default.** You opt in with `error satisfies never` in the `default` case.
+- **No stack trace on an expected failure.** The error's name and fields say where it came from.
+- **No effect system.** There is no dependency injection, no automatic short-circuiting and no built-in concurrency. If you need those, [Effect](https://effect.website) is built for them.
+
+In exchange, the whole of it is plain objects, `async`/`await` and `switch`. The [README](https://github.com/wellcrafted-dev/wellcrafted#how-it-compares) compares it with neverthrow, fp-ts and Effect side by side.

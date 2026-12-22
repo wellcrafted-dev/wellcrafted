@@ -1,0 +1,102 @@
+---
+title: Logging
+description: "A small logger that takes your errors as they are and writes them wherever you send them."
+---
+
+`wellcrafted/logger` is a small logger built for errors that are already data. You hand it the error; it does not ask for a message, because the error has one.
+
+```typescript
+import { createLogger } from "wellcrafted/logger";
+
+const log = createLogger("app/transcription");
+
+const { data: transcript, error } = await transcribe(audio, apiKey);
+if (error) {
+  log.error(error);
+} else {
+  log.info("Transcribed audio", { characters: transcript.length });
+}
+```
+
+## Five levels, two shapes
+
+- `log.error(error)` and `log.warn(error)` take an error: either `result.error`, or the `Err` a variant returns. Use `warn` when the work carried on and `error` when it was lost.
+- `log.info`, `log.debug` and `log.trace` take a message and optional data, for things that are not failures.
+
+There is no `fatal`. Ending the process is the program's decision, made where it is needed.
+
+## Log in one place
+
+Log where the decision to report a failure is made, which is the top of the program: the request handler, the command, the event handler. Code below that returns the failure and does not log it. One failure then produces one line, with the level chosen by the code that knows whether it mattered.
+
+## What a sink receives
+
+Every call produces one event:
+
+```typescript
+type LogEvent = {
+  ts: number; // milliseconds since the epoch
+  level: "trace" | "debug" | "info" | "warn" | "error";
+  source: string; // the name given to createLogger
+  message: string;
+  data?: unknown; // for warn and error, the error itself
+};
+```
+
+For `warn` and `error`, `message` is the error's message and `data` is the whole error, so a sink can print one and store the other without knowing where the event came from.
+
+## Sinks
+
+A sink is a function that receives each event and puts it somewhere. `createLogger(source, sink)` takes one as its second argument; without it, events go to the console.
+
+Since an error is JSON, a sink that writes one line of JSON per event is a few lines:
+
+```typescript
+import { createLogger, type LogSink } from "wellcrafted/logger";
+
+const stderrLines: LogSink = (event) => {
+  process.stderr.write(`${JSON.stringify(event)}\n`);
+};
+
+const log = createLogger("server", stderrLines);
+```
+
+A sink runs synchronously and returns nothing. One that needs to do slow work, such as an upload, starts it and handles its own failures.
+
+`composeSinks(a, b)` makes one sink that sends each event to every sink you list, in order:
+
+```typescript
+import { composeSinks, consoleSink, createLogger } from "wellcrafted/logger";
+
+const log = createLogger("server", composeSinks(consoleSink, stderrLines));
+```
+
+A sink that throws does not interrupt your code or the other sinks. The logger reports it with `console.error` and carries on. A sink that owns something to close, such as a file, can implement `Symbol.asyncDispose`; the composed sink's dispose calls each member's in order.
+
+## In tests
+
+`memorySink()` gives you a sink and the array it fills, so a test can check what was logged:
+
+```typescript
+import { createLogger, memorySink } from "wellcrafted/logger";
+
+const { sink, events } = memorySink();
+const log = createLogger("app/config", sink);
+
+const missing = ConfigError.Missing({ path: "./config.json" });
+log.warn(missing);
+
+expect(events[0]).toMatchObject({ level: "warn", source: "app/config" });
+expect(events[0]?.data).toBe(missing.error);
+```
+
+## Reference
+
+From `wellcrafted/logger`:
+
+- `createLogger(source, sink?)`: a logger that stamps `source` on every event. `sink` defaults to `consoleSink`.
+- `consoleSink`: prints `[source] message` and the data to the console.
+- `composeSinks(...sinks)`: one sink that delivers to several.
+- `memorySink()`: `{ sink, events }`, for tests.
+- `tapErr(log.warn)`: for a promise chain, logs a Result's error and returns the Result unchanged.
+- Types: `Logger`, `LogSink`, `LogEvent`, `LogLevel`, `LoggableError`.

@@ -1,0 +1,101 @@
+---
+title: Small tools
+description: "parseJson, test helpers, once, Brand, and schemas for Results."
+---
+
+Each of these has its own import path, so you only load what you use.
+
+## `parseJson`
+
+`JSON.parse` returns `any` and throws on bad input. `parseJson` returns a Result, and types the value as `JsonValue` so you have to check its shape before trusting it:
+
+```typescript
+import { parseJson } from "wellcrafted/json";
+
+const { data: value, error } = parseJson(text);
+if (error) return report(error.message); // "Failed to parse JSON: ..."
+// value is JsonValue: narrow it or validate it with a schema
+```
+
+`wellcrafted/json` also exports the types `JsonValue` and `JsonObject`. Use `JsonValue` for an error field that holds parsed JSON.
+
+## Test helpers
+
+In a test, a failed expectation should stop the test, so these throw:
+
+```typescript
+import { expectErr, expectOk } from "wellcrafted/testing";
+
+const user = expectOk(await createUser("ada@example.com")); // the data, or the test fails
+const error = expectErr(await createUser("not an email")); // the error, or the test fails
+expect(error.name).toBe("InvalidEmail");
+```
+
+They throw a plain `Error`, so they work in any test runner. Keep them out of production code.
+
+## `once`
+
+`once(fn)` returns a function that runs `fn` on its first call and gives back the same result on every later call. If the first call throws, later calls throw the same value without running `fn` again.
+
+```typescript
+import { once } from "wellcrafted/function";
+
+const close = once(() => connection.close());
+close();
+close(); // does nothing more
+```
+
+It is for cleanup that can be reached from more than one path and must happen only once.
+
+## `Brand`
+
+A `UserId` and an `OrderId` are both strings, so TypeScript lets you pass one where the other is expected. `Brand` makes them different types, with nothing added at runtime:
+
+```typescript
+import type { Brand } from "wellcrafted/brand";
+
+type UserId = string & Brand<"UserId">;
+type OrderId = string & Brand<"OrderId">;
+
+declare function getUser(id: UserId): User;
+
+const orderId = "o-1" as OrderId;
+getUser(orderId); // Type error
+```
+
+Brands stack. A type that adds a brand to another branded type is assignable to its parent, and not the other way round:
+
+```typescript
+type AbsolutePath = string & Brand<"AbsolutePath">;
+type ConfigPath = AbsolutePath & Brand<"ConfigPath">;
+```
+
+`Brand` is only a type, so it works with any validator. Make the value in the one place that checks it:
+
+```typescript
+import { z } from "zod";
+
+const UserId = z.string().min(1).transform((s) => s as UserId);
+```
+
+A branded string is still a string, so it is allowed as a field on an [error](/errors).
+
+## Schemas for Results
+
+When a Result arrives from somewhere you do not control, such as a response body, you can check it before trusting it. `wellcrafted/standard-schema` wraps schemas from any library that follows [Standard Schema](https://github.com/standard-schema/standard-schema) (Zod, Valibot, ArkType and others) into a schema for the Result shape:
+
+```typescript
+import { z } from "zod";
+import { ResultSchema } from "wellcrafted/standard-schema";
+
+const User = z.object({ id: z.string(), name: z.string() });
+const UserError = z.object({ name: z.string(), message: z.string() });
+
+const UserResult = ResultSchema(User, UserError);
+
+const checked = await UserResult["~standard"].validate(await response.json());
+if (checked.issues) return report("The server sent something unexpected");
+const { data: user, error } = checked.value;
+```
+
+`OkSchema(schema)` and `ErrSchema(schema)` wrap one side only. If the schemas you pass can produce JSON Schema, so can the result.

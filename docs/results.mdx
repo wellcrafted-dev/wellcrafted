@@ -1,0 +1,121 @@
+---
+title: Results
+description: "Ok, Err, tryAsync and trySync: return a failure, and check it where you receive it."
+---
+
+A Result is one of two plain objects:
+
+```typescript
+type Ok<T> = { data: T; error: null };
+type Err<E> = { error: E; data: null };
+type Result<T, E> = Ok<T> | Err<E>;
+```
+
+## Read one
+
+Destructure it where you receive it and check `error` first. TypeScript narrows `data` for you:
+
+```typescript
+const { data: user, error } = await getUser(id);
+if (error) return showProblem(error.message);
+// user is a User from here on
+```
+
+`if (error)` works because an error from `defineErrors` is always an object. The exact check is `error !== null`; use it if you ever put a falsy value such as `0` or `""` in an `Err`.
+
+A Result that is never read loses its failure silently, since nothing throws. Read every one.
+
+## Make one
+
+```typescript
+import { Err, Ok, type Result } from "wellcrafted/result";
+
+function divide(a: number, b: number): Result<number, MathError> {
+  if (b === 0) return MathError.DivideByZero(); // a variant already is an Err
+  return Ok(a / b);
+}
+```
+
+`Ok(value)` is a success. A variant from [`defineErrors`](/errors) is already an `Err`, so you rarely call `Err` yourself except to pass a failure up.
+
+## Wrap code that throws
+
+`tryAsync` and `trySync` run a function and turn a throw into whatever your `catch` returns:
+
+```typescript
+import { tryAsync, trySync } from "wellcrafted/result";
+
+const { data: response, error } = await tryAsync({
+  try: () => fetch(url),
+  catch: (cause) => HttpError.Unreachable({ url, cause }),
+});
+
+const { data: config, error: parseError } = trySync({
+  try: () => JSON.parse(text) as Config,
+  catch: (cause) => ConfigError.NotJson({ cause }),
+});
+```
+
+Wrap the one call that can fail, not a whole block. A bug should still throw.
+
+When `catch` returns `Ok`, you have recovered and there is no failure left. The return type narrows to `Ok<T>`, so `error` is always `null`:
+
+```typescript
+const { data: items } = trySync({
+  try: (): string[] => JSON.parse(saved),
+  catch: () => Ok([] as string[]),
+});
+```
+
+`catch` can also decide case by case, returning `Ok` for a failure it can absorb and an error for the rest.
+
+## Pass a failure up
+
+There is no operator for this. Return the error you received, unchanged:
+
+```typescript
+async function loadProfile(id: string): Promise<Result<Profile, UserError>> {
+  const { data: user, error } = await getUser(id);
+  if (error) return Err(error);
+
+  return Ok(toProfile(user));
+}
+```
+
+Make a new error only when your layer has something to say that the lower one could not, and read the lower message into yours:
+
+```typescript
+if (error) return ProfileError.Unavailable({ id, cause: error });
+// Unavailable: ({ id, cause }) => ({ message: `Profile ${id} unavailable: ${messageOf(cause)}`, id })
+```
+
+## Never `Err(null)`
+
+`Err(null)` is `{ data: null, error: null }`, the same object as `Ok(null)`, so it reads as a success. An error from `defineErrors` is never null, which is one more reason to wrap a caught value in a variant and not pass it through. For a success with nothing to return, use `Ok(undefined)` or `Ok(null)`.
+
+## Across a boundary
+
+A Result is JSON, so it can be the body of a response as it is, and the other side reads the same shape:
+
+```typescript
+// server
+app.get("/users/:id", async (c) => {
+  const result = await getUser(c.req.param("id"));
+  return c.json(result, result.error ? 500 : 200);
+});
+
+// client
+const { data: user, error } = (await response.json()) as Result<User, UserError>;
+```
+
+To check what arrives instead of trusting the cast, see the schemas in [Small tools](/tools#schemas-for-results).
+
+## Less common
+
+- `isOk(result)` and `isErr(result)`: type guards, for when you hold a Result without destructuring it, such as in a `filter`.
+- `unwrap(result)`: the data, or throw the error. For tests and scripts where a failure should stop everything.
+- `partitionResults(results)`: split an array of Results into `{ oks, errs }`.
+- `isResult(value)`: whether an unknown value has the Result shape.
+- `UnwrapOk<R>` and `UnwrapErr<R>`: the data type and the error type of a Result type.
+
+All of these come from `wellcrafted/result`.
