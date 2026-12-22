@@ -42,8 +42,8 @@ update.mutate({ id: userId, name: 'Ada' });
 - `query` and `mutation` take any Result-returning function with a `key` of strings. A client that already knows each call's name can attach the key itself and skip `keyed`.
 - A namespace can have more than one part. For a feature with several kinds of data, key each under its own namespace in a plain object, so functions stay plain verbs and the handle adds the noun: `folder = { notes: keyed(['folder', 'notes'], { delete: notes.delete }) }`, then `const deleteNote = createMutation(() => mutation(folder.notes.delete))`.
 - TanStack runs mutations in parallel. To make a group take turns, in order, give its prefix a shared scope: `client.setMutationDefaults(['folder'], { scope: { id: 'folder' } })`. The prefix decides who waits, so key a write outside it when it must not hold up the others.
-- Every write refreshes reads through one client rule: a `MutationCache` whose `onSettled` returns `client.invalidateQueries()`. Only observed queries refetch now, the rest when next used, and `staleTime: 'static'` queries never. It reads nothing from the write's key, so it cannot miss a read in another namespace, and a spread cannot drop it. Do not work out which reads a write affects by slicing its mutation key.
-- When one write should refresh less, list the keys it affects in `meta: { invalidates: [...] }` (typed through `Register`'s `mutationMeta`) and have the rule's `predicate` match them with `matchQuery`; a write without `meta` still refreshes everything. Use this for a measured cost, not by default.
+- Configure refresh behavior once on the client. A good default is to return `client.invalidateQueries()` from `MutationCache.onSettled`. A write may have succeeded even if the response was lost.
+- `setQueryData` shows a saved record immediately. The client can still refetch it. If a refetch is measurably expensive, narrow the client's rule using mutation `meta`. Keep broad invalidation for writes without a rule.
 - Put other behavior where it applies:
   - one use: spread, `createQuery(() => ({ ...query(users.list), select: (all) => all.length }))`;
   - a function or namespace: client defaults by key, `client.setQueryDefaults(users.list.key, {...})` or `setMutationDefaults`;
@@ -129,12 +129,7 @@ export const todoQueries = {
 
 ## 4. Which key to use
 
-| You want to | Use |
-| --- | --- |
-| Invalidate, cancel, or refetch a group | `todoKeys.all`, `todoKeys.lists` |
-| Anything about one entry: read or write its data, invalidate exactly it | `todoQueries.detail(id).queryKey` |
-
-`options.queryKey` carries a `DataTag`, so `getQueryData` and `setQueryData` infer the type without a cast, and the leaf key lives in one place:
+Use a prefix like `todoKeys.lists` for a group. For one entry, take the typed key from the query options so `getQueryData` and `setQueryData` infer the data type.
 
 ```typescript
 const { queryKey } = todoQueries.detail(id);
@@ -158,7 +153,7 @@ const { error: addError } = await runMutation(queryClient, addTodo, todo.title);
 - `runQuery` wraps `client.query` and returns `Result<TData, TError | CancelledError>`. Fresh cached data returns without a request; stale or missing data is fetched.
 - "Any cached data is fine, fetch only on a miss": `runQuery(client, { ...opts, staleTime: 'static' })`.
 - Check cancellation with `error instanceof CancelledError` from `@tanstack/query-core`. `isCancelledError` is deprecated upstream.
-- `runMutation` runs through a `MutationObserver`, so definition callbacks and invalidation run, and `useIsMutating`, `useMutationState`, scopes, and devtools see it. Returns `Result<TData, TError>`.
+- `runMutation` runs through a `MutationObserver`, so definition callbacks and any configured invalidation run, and `useIsMutating`, `useMutationState`, scopes, and devtools see it. Returns `Result<TData, TError>`.
 
 If nothing observes the data, call the service directly. Do not route a one-off script through the cache.
 
