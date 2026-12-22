@@ -1,9 +1,4 @@
-export {
-	type ResultMutation,
-	type ResultQuery,
-	resultMutations,
-	resultQueries,
-} from "./namespaces.js";
+export { type Keyed, keyed, mutation, query } from "./keyed.js";
 export {
 	resultMutationOptions,
 	resultQueryOptions,

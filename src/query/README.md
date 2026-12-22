@@ -1,14 +1,14 @@
 # wellcrafted/query
 
-Adapters between Result-returning services and TanStack Query.
+Adapters between Result-returning functions and TanStack Query.
 
 Your services return `Result<T, E>`. TanStack Query expects a `queryFn` that resolves with data or throws an error. `wellcrafted/query` converts in both directions:
 
-- `resultQueries` and `resultMutations` turn selected service methods into native options, deriving keys from a namespace and the method names.
-- `resultQueryOptions` and `resultMutationOptions` turn one Result-returning function into plain TanStack options. `Ok` resolves, `Err` throws into TanStack's error channel, and the error type comes from the Result.
-- `runQuery` and `runMutation` run those options through a `QueryClient` and hand you a Result again, for workflows and event handlers.
+- `keyed` gives each function a cache key: a namespace, then the function's name. `query` and `mutation` turn a keyed function into native options where it is used.
+- `resultQueryOptions` and `resultMutationOptions` turn one Result-returning function into plain TanStack options with a key you write. `Ok` resolves, `Err` throws into TanStack's error channel, and the error type comes from the Result.
+- `runQuery` and `runMutation` run either kind of options through a `QueryClient` and hand you a Result again, for workflows and event handlers.
 
-Everything else is TanStack's own: one `MutationCache` rule refreshes reads after every write, you add options by spreading an entry, and you set defaults on the `QueryClient` by key.
+Everything else is TanStack's own: one `MutationCache` rule refreshes reads after every write, you add options by spreading, and you set defaults on the `QueryClient` by key.
 
 ```sh
 bun add wellcrafted @tanstack/query-core
@@ -18,68 +18,86 @@ bun add wellcrafted @tanstack/query-core
 
 ## Quick start
 
-List the methods to read and the methods to write, under one namespace:
+Name a service's functions once, under one namespace:
 
 ```ts
-import { resultMutations, resultQueries } from 'wellcrafted/query';
+import { keyed } from 'wellcrafted/query';
 
-export const users = resultQueries(['users'], {
+export const users = keyed(['users'], {
   get: userService.get,
   list: userService.list,
-});
-
-export const userWrites = resultMutations(['users'], {
   update: userService.update,
   remove: userService.remove,
 });
 ```
 
-A query entry is a function that takes the method's arguments and returns query options. A mutation entry is the mutation options itself:
+Each entry is the function you passed, with a `key`. A plain call still returns its Result. Where you use a function decides the rest: `query` to observe it, `mutation` to run it through the client.
 
 ```ts
+import { mutation, query, runMutation, runQuery } from 'wellcrafted/query';
+
 // Svelte: import createQuery/createMutation from @tanstack/svelte-query.
-const user = createQuery(() => users.get(userId));
-const update = createMutation(() => userWrites.update);
+const user = createQuery(() => query(users.get, { id: userId }));
+const update = createMutation(() => mutation(users.update));
 update.mutate({ id: userId, name: 'Ada' });
 
-// React: useQuery(users.get(userId)); useMutation(userWrites.update);
+// React: useQuery(query(users.get, { id: userId })); useMutation(mutation(users.update));
 
-await runQuery(queryClient, users.get(userId));
-await runMutation(queryClient, userWrites.update, { id: userId, name: 'Ada' });
+await runQuery(queryClient, query(users.get, { id: userId }));
+await runMutation(queryClient, mutation(users.update), { id: userId, name: 'Ada' });
+
+await users.update({ id: userId, name: 'Ada' }); // a plain call: no cache, no client
 ```
 
-Building the entries never calls a service. Methods may return a Result or a promise of one; no client is captured and the service API does not change.
+`keyed`, `query` and `mutation` never call a function. Functions may return a Result or a promise of one; no client is captured and the service API does not change.
+
+Nothing marks a function as a read or a write. The same function can be observed in one place and run in another, and the place that uses it says which.
+
+### A plain call skips the client
+
+`await users.update(input)` runs the function and nothing else. The client never sees it, so the `MutationCache` rule below does not refresh what is on screen, and no `isMutating` or devtools entry appears. Run a write through `mutation` whenever something observes the data it changes. Call a function directly when nothing does, such as in a script.
 
 ### Keys
 
 | Expression | Value |
 | --- | --- |
-| `users.get(id).queryKey` | `['users', 'get', [id]]`, tagged with the cached data and error types |
-| `users.list().queryKey` | `['users', 'list', []]` |
-| `users.get.key` | `['users', 'get']`, the prefix of every argument variant |
-| `userWrites.update.mutationKey` | `['users', 'update']` |
+| `users.get.key` | `['users', 'get']`, the prefix of every input |
+| `query(users.get, { id }).queryKey` | `['users', 'get', [{ id }]]`, tagged with the cached data and error types |
+| `query(users.list).queryKey` | `['users', 'list', []]` |
+| `mutation(users.update).mutationKey` | `['users', 'update']` |
 
-The arguments stay together in one list at the end, so an argument never reads as a name: `users.get('list')` is `['users', 'get', ['list']]`, while `list()` under the namespace `['users', 'get']` is `['users', 'get', 'list', []]`. Use the full `.queryKey` for exact cache reads and writes; use a prefix (`users.get.key`, or the namespace itself) for invalidation and defaults.
+The input stays in one list at the end, so an input never reads as a name: `query(users.get, 'list')` is `['users', 'get', ['list']]`, while `list` under the namespace `['users', 'get']` is `['users', 'get', 'list', []]`. Use the full `.queryKey` for exact cache reads and writes; use a prefix (`users.get.key`, or the namespace itself) for invalidation and defaults.
 
-### Grouping maps by resource
+### Grouping by resource
 
-A namespace can have more than one part. When a feature holds several kinds of data, give each kind its own map and keep the maps in a plain object. The property names the resource, so each method can be a plain verb:
+A namespace can have more than one part. When a feature holds several kinds of data, key each kind under its own namespace and keep them in a plain object. The property names the resource, so each function can be a plain verb:
 
 ```ts
-export const folderWrites = {
-  notes: resultMutations(['folder', 'notes'], { set: notes.set, delete: notes.delete }),
-  audio: resultMutations(['folder', 'audio'], { delete: audio.delete }),
+export const folder = {
+  notes: keyed(['folder', 'notes'], { list: notes.list, set: notes.set, delete: notes.delete }),
+  audio: keyed(['folder', 'audio'], { delete: audio.delete }),
 };
 
-folderWrites.notes.delete.mutationKey; // ['folder', 'notes', 'delete']
-const deleteNote = createMutation(() => folderWrites.notes.delete);
+folder.notes.delete.key; // ['folder', 'notes', 'delete']
+const deleteNote = createMutation(() => mutation(folder.notes.delete));
 ```
 
-The handle adds the noun the method name leaves out. One flat map is still fine when its methods read clearly together.
+The handle adds the noun the function name leaves out. One flat object is still fine when its functions read clearly together.
+
+### Functions keyed elsewhere
+
+`query` and `mutation` take any Result-returning function that carries a `key` of strings. A client that already knows each call's name, such as an RPC client that posts to `/<app>/<action>`, can attach the key itself and skip `keyed`:
+
+```ts
+const call = Object.assign((input: Input, options?: { signal?: AbortSignal }) => post(path, input, options), {
+  key: [app, action] as const,
+});
+createQuery(() => query(call, input));
+```
 
 ## Composing
 
-The entries carry identity and the Result conversion, nothing else. Start with one rule for every write, then add behavior where it applies.
+A keyed function carries identity, and `query` and `mutation` add the Result conversion. Nothing else. Start with one rule for every write, then add behavior where it applies.
 
 ### Every write: refresh what is on screen
 
@@ -94,7 +112,7 @@ const queryClient = new QueryClient({
 });
 ```
 
-After any write, finished or failed, every query is marked stale. Only the queries something is observing refetch now; the rest refetch when next used, and a query with `staleTime: 'static'` never does. The rule reads nothing from the write's key, so it cannot miss a read in another namespace or depend on how keys are built. Returning the promise keeps the write pending until what is on screen is fresh. The `MutationCache` runs it in addition to an entry's own callbacks, so spreading an entry cannot drop it.
+After any write, finished or failed, every query is marked stale. Only the queries something is observing refetch now; the rest refetch when next used, and a query with `staleTime: 'static'` never does. The rule reads nothing from the write's key, so it cannot miss a read in another namespace or depend on how keys are built. Returning the promise keeps the write pending until what is on screen is fresh. The `MutationCache` runs it in addition to the options' own callbacks, so spreading cannot drop it.
 
 When a write should refresh less, list what it affects in `meta` and let the rule honor that list:
 
@@ -109,16 +127,16 @@ declare module '@tanstack/query-core' { // or your adapter's module
 
 const queryClient = new QueryClient({
   mutationCache: new MutationCache({
-    onSettled: (_data, _error, _variables, _rollback, mutation, { client }) =>
+    onSettled: (_data, _error, _variables, _rollback, settled, { client }) =>
       client.invalidateQueries({
-        predicate: (query) =>
-          mutation.meta?.invalidates?.some((queryKey) => matchQuery({ queryKey }, query)) ?? true,
+        predicate: (cached) =>
+          settled.meta?.invalidates?.some((queryKey) => matchQuery({ queryKey }, cached)) ?? true,
       }),
   }),
 });
 
 export const removeUser = mutationOptions({
-  ...userWrites.remove,
+  ...mutation(users.remove),
   meta: { invalidates: [users.list.key, users.get.key] },
 });
 ```
@@ -127,11 +145,11 @@ A write without `meta` still refreshes everything. Reach for this when a refetch
 
 ### For one use: spread
 
-Spread an entry into the options a hook takes. TanStack infers what you add, including `select`:
+Spread the options into what a hook takes. TanStack infers what you add, including `select`:
 
 ```ts
 const names = createQuery(() => ({
-  ...users.list(),
+  ...query(users.list),
   select: (all) => all.map((u) => u.name), // string[]
   refetchInterval: 15_000,
 }));
@@ -139,7 +157,7 @@ const names = createQuery(() => ({
 
 `select` changes what this observer sees; the cache entry and its key's type still hold the unselected data.
 
-### For a method or a namespace: defaults by key
+### For a function or a namespace: defaults by key
 
 `setQueryDefaults` and `setMutationDefaults` apply options to every key under a prefix:
 
@@ -160,7 +178,7 @@ Every mutation keyed under `['folder']` now waits for the one before it, and the
 
 ### For a named variant: spread into a definition
 
-When several components share a behavior on top of a method, name it once. Spread the entry into your adapter's `mutationOptions` (or `queryOptions`), which infers the callbacks without annotations, and reach the cache through the query factories' keys. Define the query factories first, at module level; writes refer to reads, never the other way round.
+When several components share a behavior on top of a function, name it once. Spread the options into your adapter's `mutationOptions` (or `queryOptions`), which infers the callbacks without annotations, and reach the cache through `query(...).queryKey`.
 
 Writing the answer into the cache saves a refetch of a record the write already returned:
 
@@ -168,9 +186,9 @@ Writing the answer into the cache saves a refetch of a record the write already 
 import { mutationOptions } from '@tanstack/svelte-query'; // or @tanstack/react-query
 
 export const updateUser = mutationOptions({
-  ...userWrites.update,
+  ...mutation(users.update),
   onSuccess: (saved, _input, _rollback, { client }) =>
-    client.setQueryData(users.get(saved.id).queryKey, saved),
+    client.setQueryData(query(users.get, { id: saved.id }).queryKey, saved),
 });
 ```
 
@@ -178,9 +196,9 @@ An optimistic update shows the change before the write finishes. If one place sh
 
 ```ts
 export const updateUserOptimistically = mutationOptions({
-  ...userWrites.update,
+  ...mutation(users.update),
   onMutate: async (input, { client }) => {
-    const key = users.get(input.id).queryKey;
+    const key = query(users.get, { id: input.id }).queryKey;
     await client.cancelQueries({ queryKey: key });
     const before = client.getQueryData(key); // User | undefined
     client.setQueryData(key, input);
@@ -194,16 +212,17 @@ export const updateUserOptimistically = mutationOptions({
 
 Options callbacks such as these run for every execution. The callbacks passed to `mutate(variables, { onSuccess })` are the component's own and are skipped once the component's observer is gone.
 
-### Service signatures and inference limits
+### Function signatures and inference limits
 
-- Query methods keep zero, optional, or several arguments. Mutation methods take zero arguments or one variables argument; adapt several arguments to one object. Only the variables reach the method. Optional inputs become `T | void`, so `mutate()` may omit them; `runMutation` still takes a third argument, `undefined`.
-- Entries come from a plain object's own enumerable string properties. Numeric names become strings; symbols are skipped. Methods are called without a receiver, so pass bound methods or closures, and annotate the parameters of a new wrapper.
-- Query arguments become the key, so they must be stable and JSON-serializable. `get()` and `get(undefined)` are different entries; normalize before calling the factory if they should share one.
-- The method receives only its arguments, not TanStack's query context, so it cannot see the abort signal. Use `resultQueryOptions` when a query needs the signal, a custom key, or a generic or overloaded signature.
+- A keyed function takes no input or one, then options a caller may leave out: `(input?, options?)`. Adapt several inputs to one object. `query` and `mutation` refuse any other shape with a type error that says so.
+- `query` calls the function with its input and then `{ signal }`, TanStack's abort signal. A function that forwards it stops when its last observer leaves; a function with one parameter ignores it.
+- `mutation(fn, options)` passes `options` after the input on every run, for a function that takes a progress listener or a signal. TanStack's own mutation context never reaches the function. Optional inputs become `T | void`, so `mutate()` may omit them; `runMutation` still takes a third argument, `undefined`.
+- `keyed` maps a plain object's own enumerable string properties. Numeric names become strings; symbols are skipped. Functions are called without a receiver, so pass bound methods or closures, and annotate the parameters of a new wrapper.
+- The input becomes the key, so it must be stable and JSON-serializable. `query(fn)` and `query(fn, {})` are different entries; pass the same form everywhere if they should share one.
 
 ## Explicit adapters
 
-Prefer the namespaces above; a one-entry map is fine. Use these adapters when a function needs a key of your own, TanStack's context (such as the abort signal), or a generic or overloaded signature:
+Prefer keyed functions; keying one function is fine. Use these adapters when a function needs a key of your own, more of TanStack's query context than the signal, or a generic or overloaded signature:
 
 ```ts
 // lib/query/client.ts
@@ -496,6 +515,23 @@ it('returns the service error', async () => {
 
 Because the client is an argument, tests never share cache state and never mock a module-level client.
 
+## Migrating from 0.47
+
+`resultQueries` and `resultMutations` are replaced by `keyed`, `query` and `mutation`. One object holds a namespace's reads and writes, and the use site says which a call is.
+
+| Before | After |
+| --- | --- |
+| `resultQueries(['users'], { get, list })` and `resultMutations(['users'], { update })` | `keyed(['users'], { get, list, update })` |
+| `users.get(id)` | `query(users.get, id)` |
+| `users.list()` | `query(users.list)` |
+| `userWrites.update` | `mutation(users.update)` |
+| `userWrites.update.mutationKey` | `users.update.key` |
+| `users.get.key` | `users.get.key` (unchanged) |
+| A query method with several arguments, `search(term, page)` | One input object, `search({ term, page })` |
+| The `ResultQuery` and `ResultMutation` types | `Keyed<Fn, Key>` for a function with its key |
+
+Query keys keep their shape, `[...namespace, name, [input]]`, so a persisted cache still matches for functions that took no argument or one. A function now receives `{ signal }` as a second argument when it is observed.
+
 ## Migrating from 0.44
 
 | Before | After |
@@ -515,5 +551,5 @@ Upgrade `@tanstack/query-core` (or your framework adapter) to `5.102.0` or later
 
 ## Design rationale
 
-For the namespace helpers' ownership and key contract, see
-[Result namespaces produce native TanStack options](../../docs/adr/0001-result-namespaces-produce-native-tanstack-options.md).
+For why a function carries its key and the use site chooses query or mutation, see
+[Keyed functions become native TanStack options](../../docs/adr/0001-keyed-functions-become-native-tanstack-options.md).
