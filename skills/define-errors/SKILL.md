@@ -110,26 +110,6 @@ type HttpError = InferErrors<typeof HttpError>;
 type TimeoutError = InferError<typeof HttpError.Timeout>;
 ```
 
-### Composing errors across layers
-
-Each layer defines its own error vocabulary. A factory takes what was caught as `cause`, reads its message, and does not store it.
-
-```typescript
-// The domain names its own failures
-const UserError = defineErrors({
-  FetchFailed: ({ userId, cause }: { userId: string; cause: unknown }) => ({
-    message: `Failed to fetch user ${userId}: ${messageOf(cause)}`,
-    userId,
-  }),
-});
-
-// The caught value goes in as cause
-const { data, error } = await tryAsync({
-  try: () => fetch(`/api/users/${userId}`),
-  catch: (cause) => UserError.FetchFailed({ userId, cause }),
-});
-```
-
 See also: `patterns` skill for service layer architecture with error composition.
 
 ## Anti-Patterns
@@ -152,10 +132,10 @@ const HttpError = defineErrors({
 
 ```typescript
 // WRONG — call site does message extraction
-catch: (error) => MyError.Failed({ message: messageOf(error) });
+catch: (error) => FileError.ReadFailed({ path, message: messageOf(error) });
 
 // CORRECT — pass raw cause, factory calls messageOf
-catch: (error) => MyError.Failed({ cause: error });
+catch: (error) => FileError.ReadFailed({ path, cause: error });
 ```
 
 ### Generic variant names

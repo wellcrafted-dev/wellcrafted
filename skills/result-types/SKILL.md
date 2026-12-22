@@ -79,13 +79,13 @@ to recover with a fallback. A `defineErrors` variant factory already returns an
 // Consume the Result here.
 const { data, error } = await tryAsync({
 	try: () => client.read(id),
-	catch: (cause) => ReadError.Failed({ id, cause }),
+	catch: (cause) => DocumentError.ReadFailed({ id, cause }),
 });
 
 // Forward ownership to the caller without an unnecessary await.
 return tryAsync({
 	try: () => client.read(id),
-	catch: (cause) => ReadError.Failed({ id, cause }),
+	catch: (cause) => DocumentError.ReadFailed({ id, cause }),
 });
 ```
 
