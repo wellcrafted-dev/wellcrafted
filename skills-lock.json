@@ -21,11 +21,6 @@
       "sourceType": "github",
       "computedHash": "9573172994a1877b5d599a93256559dd6e6f742596c02cefd1b6410af06ea193"
     },
-    "factory-function-composition": {
-      "source": "EpicenterHQ/epicenter",
-      "sourceType": "github",
-      "computedHash": "c688003c35ced55eed158aa28ddb897e138084b9d2f05ef0a18874bc5f310810"
-    },
     "git": {
       "source": "EpicenterHQ/epicenter",
       "sourceType": "github",
@@ -41,11 +36,6 @@
       "sourceType": "github",
       "computedHash": "317ed5aa14b2ef0ee70078434ec8ad2e7457eeab7d4ec8496180902fdc2637e6"
     },
-    "method-shorthand-jsdoc": {
-      "source": "EpicenterHQ/epicenter",
-      "sourceType": "github",
-      "computedHash": "3d5e57247ba5a8d884b253f8b754609b6c65de18dc1f5846ade3ccc8089ebcc0"
-    },
     "progress-summary": {
       "source": "EpicenterHQ/epicenter",
       "sourceType": "github",
@@ -55,11 +45,6 @@
       "source": "EpicenterHQ/epicenter",
       "sourceType": "github",
       "computedHash": "f92460c2634c8c1781d63f58c25baa2d7aaf5424f09ccfdf0933a11eb91df530"
-    },
-    "single-or-array-pattern": {
-      "source": "EpicenterHQ/epicenter",
-      "sourceType": "github",
-      "computedHash": "727ef422a45fb941aba24cf1ce1595fde9d2917659001c0d6151df7b49aa4b37"
     },
     "spec-execution": {
       "source": "EpicenterHQ/epicenter",
