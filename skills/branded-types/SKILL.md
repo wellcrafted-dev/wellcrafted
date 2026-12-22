@@ -102,29 +102,4 @@ doSomething(UserId(otherId));
 const parsed = UserId(key.split(':')[0]);
 ```
 
-### Missing constructor
-
-```typescript
-// WRONG — type exists but no constructor
-type PostId = string & Brand<'PostId'>;
-// Consumers forced to write `as PostId` everywhere
-
-// CORRECT — always pair the type with a constructor
-type PostId = string & Brand<'PostId'>;
-function PostId(id: string): PostId {
-  return id as PostId;
-}
-```
-
-## Naming Convention
-
-| Branded Type | Constructor |
-| --- | --- |
-| `UserId` | `UserId()` |
-| `OrderId` | `OrderId()` |
-| `Email` | `Email()` |
-| `ApiToken` | `ApiToken()` |
-
-The constructor uses PascalCase matching the type name. TypeScript allows a type and value to share the same name since they occupy different namespaces.
-
 See also: `patterns` skill for factory function patterns.

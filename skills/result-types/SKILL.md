@@ -5,11 +5,6 @@ description: Working with Result types, Ok, Err, trySync, tryAsync, and result u
 
 # Result Types
 
-Ground behavior claims in the official `wellcrafted-dev/wellcrafted` source and
-tests for the installed package version, then confirm the built declarations
-and package exports. Examples, downstream skills, generated documentation, and
-codebase indexes are useful leads, not the source of truth.
-
 ```typescript
 import {
 	Err,
@@ -35,14 +30,14 @@ cannot distinguish success from failure.
 
 ```typescript
 const { data: user, error } = await loadUser();
-if (error !== null) return Err(error);
+if (error) return Err(error);
 useUser(user);
 ```
 
 Destructure where you receive the Result. In generic helpers, keep the Result
 intact when `isOk(result)` or `isErr(result)` needs to narrow the whole value.
-Prefer `error !== null` over truthiness when reading the field directly because
-`Err(false)`, `Err(0)`, and `Err('')` are valid Results.
+`if (error)` works because an error from `defineErrors` is always an object.
+Use `error !== null` when an `Err` could hold a falsy value such as `0` or `''`.
 
 Do not call `Err(null)`: it creates the same runtime shape as `Ok(null)` and is
 therefore read as success. Avoid `Err(undefined)` because it carries no useful
@@ -84,13 +79,13 @@ to recover with a fallback. A `defineErrors` variant factory already returns an
 // Consume the Result here.
 const { data, error } = await tryAsync({
 	try: () => client.read(id),
-	catch: (cause) => ReadError.Failed({ id, cause }),
+	catch: (cause) => DocumentError.ReadFailed({ id, cause }),
 });
 
 // Forward ownership to the caller without an unnecessary await.
 return tryAsync({
 	try: () => client.read(id),
-	catch: (cause) => ReadError.Failed({ id, cause }),
+	catch: (cause) => DocumentError.ReadFailed({ id, cause }),
 });
 ```
 
@@ -114,7 +109,7 @@ const { data: response, error } = await tryAsync({
 	try: () => fetch(url),
 	catch: (cause) => ImportError.RequestFailed({ url, cause }),
 });
-if (error !== null) return Err(error);
+if (error) return Err(error);
 if (!response.ok) return ImportError.HttpFailed({ url, status: response.status });
 
 return tryAsync({
@@ -125,26 +120,6 @@ return tryAsync({
 
 Group multiple calls only when they genuinely share one failure meaning and no
 intermediate result needs separate handling.
-
-`tryAsync` catches and maps failures. It does not make several side effects
-atomic and does not roll back completed work. Only call a grouped operation
-atomic when one transaction primitive covers every side effect:
-
-```typescript
-return tryAsync({
-	try: () =>
-		db.transaction(async (tx) => {
-			const document = await tx.documents.insert(input);
-			await tx.audit.insert({ documentId: document.id });
-			return document;
-		}),
-	catch: (cause) => SaveError.TransactionFailed({ cause }),
-});
-```
-
-For cross-system work, an outbox can atomically record intent for eventual
-delivery and compensation can remediate partial completion. Neither makes the
-combined side effects atomic.
 
 ## Propagate Without Losing The Wrapper
 
@@ -186,12 +161,11 @@ const completedResult = Ok(undefined);
 
 ## Final Check
 
-- Discriminate with `error !== null` or `isErr`.
+- Discriminate on `error`, or with `isErr`.
 - Use `trySync` only for sync operations and `tryAsync` only for Promise-returning operations.
 - Await to consume; return directly to forward.
 - Do not wrap an existing Result and create a nested Result.
 - Map each caught failure to a non-null, intentional error variant.
-- Do not claim atomicity unless another primitive provides it.
 - After destructuring, use `Err(error)` to propagate the failure wrapper.
 
 See `define-errors` for tagged error factories and `patterns` for broader
