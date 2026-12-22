@@ -31,7 +31,7 @@ export const users = keyed(['users'], {
 });
 ```
 
-Each entry is the function you passed, with a `key`. A plain call still returns its Result. Where you use a function decides the rest: `query` to observe it, `mutation` to run it through the client.
+Each entry calls the function you passed and carries a `key`. A plain call still returns its Result. Where you use a function decides the rest: `query` to observe it, `mutation` to run it through the client.
 
 ```ts
 import { mutation, query, runMutation, runQuery } from 'wellcrafted/query';
@@ -118,6 +118,7 @@ When a write should refresh less, list what it affects in `meta` and let the rul
 
 ```ts
 import { matchQuery, type QueryKey } from '@tanstack/query-core';
+import { mutationOptions } from '@tanstack/svelte-query'; // or @tanstack/react-query
 
 declare module '@tanstack/query-core' { // or your adapter's module
   interface Register {
@@ -192,7 +193,7 @@ export const updateUser = mutationOptions({
 });
 ```
 
-An optimistic update shows the change before the write finishes. If one place shows it, render `mutation.variables` while the mutation is pending: nothing touches the cache, so there is nothing to roll back. If several places must show it, update the cache and roll back on error:
+An optimistic update shows the change before the write finishes. If one place shows it, render the mutation's `variables` while it is pending: nothing touches the cache, so there is nothing to roll back. If several places must show it, update the cache and roll back on error:
 
 ```ts
 export const updateUserOptimistically = mutationOptions({
@@ -215,10 +216,10 @@ Options callbacks such as these run for every execution. The callbacks passed to
 ### Function signatures and inference limits
 
 - A keyed function takes no input or one, then options a caller may leave out: `(input?, options?)`. Adapt several inputs to one object. `query` and `mutation` refuse any other shape with a type error that says so.
-- `query` calls the function with its input and then `{ signal }`, TanStack's abort signal. A function that forwards it stops when its last observer leaves; a function with one parameter ignores it.
+- `query` calls the function with its input and then `{ signal }`, TanStack's abort signal. A function that reads the signal is cancelled when its last observer leaves. One that never reads it runs to the end and fills the cache.
 - `mutation(fn, options)` passes `options` after the input on every run, for a function that takes a progress listener or a signal. TanStack's own mutation context never reaches the function. Optional inputs become `T | void`, so `mutate()` may omit them; `runMutation` still takes a third argument, `undefined`.
-- `keyed` maps a plain object's own enumerable string properties. Numeric names become strings; symbols are skipped. Functions are called without a receiver, so pass bound methods or closures, and annotate the parameters of a new wrapper.
-- The input becomes the key, so it must be stable and JSON-serializable. `query(fn)` and `query(fn, {})` are different entries; pass the same form everywhere if they should share one.
+- `keyed` maps a plain object's own enumerable string properties. Numeric names become strings; symbols are skipped. Functions are called without a receiver, so pass bound methods or closures, and annotate the parameters of a new wrapper. Spread an object typed by an interface: `keyed(['users'], { ...service })`. Keying a keyed function again replaces its key.
+- The input becomes the key, so it must be stable and JSON-serializable. `query(fn)` and `query(fn, undefined)` are one entry. `query(fn, {})` is another; pass the same form everywhere if they should share one.
 
 ## Explicit adapters
 

@@ -57,6 +57,15 @@ describe("keyed", () => {
 		expect("key" in getUser).toBe(false);
 	});
 
+	it("a function keyed again takes the new key alone", () => {
+		const first = keyed(["a"], { getUser });
+		const second = keyed(["b"], { get: first.getUser });
+		expectTypeOf(second.get.key).toEqualTypeOf<readonly ["b", "get"]>();
+		expect(second.get.key).toEqual(["b", "get"]);
+		const queryKey: readonly unknown[] = query(second.get, "u1").queryKey;
+		expect(queryKey).toEqual(["b", "get", ["u1"]]);
+	});
+
 	it("construction, query() and mutation() never call the function", () => {
 		let calls = 0;
 		const service = () => {
@@ -127,13 +136,14 @@ describe("query", () => {
 		]);
 	});
 
-	it("the input list prevents path collisions and keeps an omitted input apart from an empty one", async () => {
+	it("the input list prevents path collisions, and an omitted input is `undefined` but not `{}`", async () => {
 		const client = new QueryClient();
 		const users = keyed(["users"], { getUser, events });
 		const nested = keyed(["users", "getUser"], { list: listUsers });
 		await runQuery(client, query(users.getUser, "list"));
 		await runQuery(client, query(nested.list));
 		await runQuery(client, query(users.events));
+		await runQuery(client, query(users.events, undefined));
 		await runQuery(client, query(users.events, {}));
 		const cachedUser = client.getQueryData(
 			query(users.getUser, "list").queryKey,
@@ -166,6 +176,45 @@ describe("query", () => {
 		expect(receiver).toBeUndefined();
 		await runQuery(client, query(users.read, "u1"));
 		expect(received[0]).toBe("u1");
+	});
+
+	it("a function that never reads the signal finishes after its last observer leaves", async () => {
+		const client = new QueryClient();
+		const gate = Promise.withResolvers<Result<User[], never>>();
+		const users = keyed(["users"], { list: () => gate.promise });
+		const unsubscribe = new QueryObserver(client, query(users.list)).subscribe(
+			() => {},
+		);
+		const waiting = runQuery(client, query(users.list));
+		unsubscribe();
+		gate.resolve(Ok([user]));
+		expect(await waiting).toEqual(Ok([user]));
+		const cached = client.getQueryData(query(users.list).queryKey);
+		expect(cached).toEqual([user]);
+	});
+
+	it("a function that reads the signal is cancelled when its last observer leaves", async () => {
+		const client = new QueryClient();
+		const gate = Promise.withResolvers<Result<User[], never>>();
+		let aborted = false;
+		const users = keyed(["users"], {
+			list: (_input?: undefined, options?: { signal?: AbortSignal }) => {
+				options?.signal?.addEventListener("abort", () => {
+					aborted = true;
+				});
+				return gate.promise;
+			},
+		});
+		const unsubscribe = new QueryObserver(client, query(users.list)).subscribe(
+			() => {},
+		);
+		await Promise.resolve();
+		unsubscribe();
+		expect(aborted).toBe(true);
+		gate.resolve(Ok([user]));
+		await gate.promise;
+		const cached = client.getQueryData(query(users.list).queryKey);
+		expect(cached).toBeUndefined();
 	});
 
 	it("a function's key invalidates every input of that function alone", async () => {
@@ -487,19 +536,12 @@ describe("mutation", () => {
 
 describe("a function keyed elsewhere", () => {
 	// A client that already knows each call's name, such as an RPC client, can
-	// attach `key` itself. Overloads keep the plain signature last.
-	type Call = {
-		(
-			input: { id: string },
-			options: { signal: AbortSignal },
-		): Promise<Result<User, NotFound>>;
-		(input: { id: string }): Promise<Result<User, NotFound>>;
-	};
+	// attach `key` itself.
 	const seen: unknown[] = [];
-	const call: Call = async (
+	const call = async (
 		input: { id: string },
-		options?: { signal: AbortSignal },
-	) => {
+		options?: { signal?: AbortSignal },
+	): Promise<Result<User, NotFound>> => {
 		seen.push(options?.signal);
 		return Ok({ ...user, id: input.id });
 	};
