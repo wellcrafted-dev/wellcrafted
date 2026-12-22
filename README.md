@@ -236,7 +236,7 @@ Each lives behind its own subpath import, so you pay for only what you use.
 - `wellcrafted/logger`: a small DI-based structured logger keyed on log level, built to take your `defineErrors` types directly. No global singleton. See [Logging errors](#logging-errors).
 - `wellcrafted/testing`: `expectOk` / `expectErr` unwrap a `Result` in a test, or throw with a readable message.
 - `wellcrafted/json`: `parseJson` is `JSON.parse` that returns a `Result` instead of throwing.
-- `wellcrafted/query`: `resultQueries` and `resultMutations` turn selected Result-returning service methods into native TanStack options keyed by namespace and method. `resultQueryOptions` and `resultMutationOptions` adapt one function at a time; `runQuery` and `runMutation` execute either form through a `QueryClient` and return a `Result`.
+- `wellcrafted/query`: `keyed` gives Result-returning functions a cache key, a namespace and then each function's name; `query` and `mutation` turn a keyed function into native TanStack options where it is used. `resultQueryOptions` and `resultMutationOptions` adapt one function with a key you write; `runQuery` and `runMutation` execute either form through a `QueryClient` and return a `Result`.
 - `wellcrafted/standard-schema`: wrap a `Result` as a [Standard Schema](https://github.com/standard-schema/standard-schema) for validators that speak the spec.
 
 ### Logging errors
