@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { messageOf } from "./messageOf.js";
+import { extractErrorMessage, messageOf } from "./messageOf.js";
 
 describe("messageOf - ordinary inputs", () => {
 	it.each([
@@ -100,5 +100,11 @@ describe("messageOf - never throws", () => {
 		const error = new Error("original");
 		(error as { message: unknown }).message = 42;
 		expect(messageOf(error)).toBe("Error: 42");
+	});
+});
+
+describe("extractErrorMessage", () => {
+	it("is the old name for messageOf, kept until it is removed", () => {
+		expect(extractErrorMessage).toBe(messageOf);
 	});
 });
