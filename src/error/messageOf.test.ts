@@ -14,8 +14,8 @@ describe("messageOf - ordinary inputs", () => {
 		[undefined, "undefined"],
 		[[1, "a", null], '[1,"a",null]'],
 		[{ message: "from message" }, "from message"],
-		[{ message: 1, error: "from error" }, "from error"],
-		[{ reason: "from reason" }, "from reason"],
+		[{ error: "not_found", status: 404 }, '{"error":"not_found","status":404}'],
+		[{ message: 1, reason: "kept" }, '{"message":1,"reason":"kept"}'],
 		[{ code: 500 }, '{"code":500}'],
 		[
 			Object.assign(Object.create(null), { message: "no prototype" }),
