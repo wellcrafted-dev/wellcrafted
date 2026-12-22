@@ -72,7 +72,7 @@ export const updateUser = mutationOptions({
 The invalidation rule reads nothing from the write's key, so it cannot miss a read in another namespace. When one write should refresh less, list the keys it affects in `meta.invalidates` and have the rule honor them; the [query README](https://github.com/wellcrafted-dev/wellcrafted/blob/main/src/query/README.md#composing) shows the typed version.
 
 <Note>
-A keyed function takes no input or one, then options a caller may leave out; adapt several inputs to one object. The input becomes the key, so keep it stable and JSON-serializable. `query` passes `{ signal }` as the second argument, so a function that forwards it can be cancelled. Functions are called without a receiver; use the explicit adapters below for custom keys, or generic and overloaded signatures.
+A keyed function takes no input or one, then options a caller may leave out; adapt several inputs to one object. The input becomes the key, so keep it stable and JSON-serializable. `query` passes `{ signal }` as the second argument. A function that reads it is cancelled when its last observer leaves; one that never reads it runs to the end. Functions are called without a receiver; use the explicit adapters below for custom keys, or generic and overloaded signatures.
 </Note>
 
 ## Explicit adapters

@@ -1,6 +1,6 @@
 # 0001. Keyed functions become native TanStack options
 
-- **Status:** Proposed
+- **Status:** Accepted; released in 0.48.0
 - **Date:** 2026-10-21; revised 2026-11-11 to take functions only; revised 2026-12-21 to key functions and choose query or mutation at the use site
 - **Implementation:** `keyed`, `query` and `mutation` in `wellcrafted/query` (`src/query/keyed.ts`), with contract tests.
 - **Relates:** [Epicenter](https://github.com/EpicenterHQ/epicenter), whose browser client keys each action by its app and name and can hand it to the same `query` and `mutation`.
@@ -89,9 +89,11 @@ and never lists its calls a second time.
 `(input?, options?)`.** This is the shape both helpers can call without
 knowing the function.
 
-- `query` calls `fn(input, { signal })` with TanStack's abort signal. A function
-  that forwards the signal stops when its last observer leaves. One that
-  declares a single parameter never sees it.
+- `query` calls `fn(input, { signal })` with TanStack's abort signal. The
+  signal is read only when the function asks for it, because TanStack cancels
+  a fetch whose signal was read once its last observer leaves. A function
+  that reads it stops then. One that never does runs to the end and fills the
+  cache.
 - `mutation(fn, options)` calls `fn(variables, options)` on every run, so a
   progress listener or a signal can be bound while the variables stay equal to
   the function's input. TanStack's mutation context is never passed, so it

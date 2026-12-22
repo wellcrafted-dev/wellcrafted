@@ -72,6 +72,11 @@ type Watchable<F extends ResultFn> = Parameters<F> extends [unknown?]
 			? F
 			: SignalSecond;
 
+/** A function keyed before loses that key, so keying it again gives one key. */
+type Unkeyed<F extends ResultFn> = F extends { key: unknown }
+	? (...args: Parameters<F>) => ReturnType<F>
+	: F;
+
 /** `Fn` with the cache key it was given. */
 export type Keyed<
 	Fn extends ResultFn,
@@ -81,14 +86,15 @@ export type Keyed<
 /**
  * Give each function a `key`: the namespace, then its own name.
  *
- * The functions are otherwise unchanged, so a plain call still returns its
+ * Each entry calls the function you passed, so a plain call still returns its
  * Result and touches no cache. Where a function is used decides the rest:
  * `query(fn, input)` to observe it, `mutation(fn)` to run it through a
  * client. `fn.key` is the prefix for defaults and invalidation.
  *
  * Own enumerable string properties are mapped; numeric names become strings.
  * Functions are called without a receiver, so pass bound methods or closures,
- * and annotate the parameters of new wrappers.
+ * and annotate the parameters of new wrappers. Spread an object typed by an
+ * interface: `keyed(['users'], { ...service })`.
  *
  * @example
  * ```ts
@@ -106,7 +112,10 @@ export function keyed<
 	namespace: N,
 	methods: M,
 ): {
-	[K in keyof M & (string | number)]: Keyed<M[K], readonly [...N, `${K}`]>;
+	[K in keyof M & (string | number)]: Keyed<
+		Unkeyed<M[K]>,
+		readonly [...N, `${K}`]
+	>;
 } {
 	return Object.fromEntries(
 		Object.entries(methods).map(([name, method]) => [
@@ -120,11 +129,12 @@ export function keyed<
 
 /**
  * Query options for a keyed function: `queryKey` is its key, then the input
- * in one list (`[]` for none), and `queryFn` adapts its Result.
+ * in one list (`[]` for none or `undefined`), and `queryFn` adapts its Result.
  *
  * The function is called with the input and then `{ signal }`, TanStack's
- * abort signal, so one that forwards it can stop when its last observer
- * leaves. A function with one parameter ignores it.
+ * abort signal. A function that reads the signal is cancelled when its last
+ * observer leaves. One that never reads it runs to the end and fills the
+ * cache.
  *
  * @example
  * ```ts
@@ -149,9 +159,19 @@ export function query<F extends KeyedFn>(
 		input: unknown,
 		options: { signal: AbortSignal },
 	) => MaybePromise<Result<Data<F>, Failure<F>>>;
+	// `query(fn)` and `query(fn, undefined)` are one cache entry.
+	const given = (input[0] === undefined ? [] : input) as InputOf<F>;
 	return resultQueryOptions({
-		queryKey: [...key, input] as const,
-		queryFn: ({ signal }) => call(input[0], { signal }),
+		queryKey: [...key, given] as const,
+		queryFn: (context) =>
+			call(given[0], {
+				// TanStack cancels a fetch whose signal was read once its last
+				// observer leaves. Reading it only on request leaves that choice
+				// to the function.
+				get signal() {
+					return context.signal;
+				},
+			}),
 	});
 }
 

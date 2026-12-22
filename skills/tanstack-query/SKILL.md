@@ -33,11 +33,11 @@ const update = createMutation(() => mutation(users.update));
 update.mutate({ id: userId, name: 'Ada' });
 ```
 
-- `keyed` returns the same functions, each with a `key`: the namespace, then its name. `users.get.key` is `['users', 'get']`. Nothing marks a function as a read or a write; the place that uses it says which, with `query` or `mutation`.
+- `keyed` returns a function for each one you pass, with a `key`: the namespace, then its name. `users.get.key` is `['users', 'get']`. Nothing marks a function as a read or a write; the place that uses it says which, with `query` or `mutation`.
 - A plain call, `await users.update(input)`, returns its Result and skips the client: the invalidation rule does not run and nothing on screen refreshes. Run a write through `mutation` when something observes the data it changes.
 - `query(fn, input)` returns native query options. Its key is the function's key, then the input in one list: `query(users.get, { id }).queryKey` is `['users', 'get', [{ id }]]` and `query(users.list).queryKey` is `['users', 'list', []]`. The list keeps an input from reading as a name. `users.get.key` covers every input; `.queryKey` is tagged with the cached data and error, before `select`.
 - `mutation(fn)` returns native mutation options keyed by the function's key. The variables are the function's input.
-- A keyed function takes no input or one, then options a caller may leave out: `(input?, options?)`. Adapt several inputs to one object. `query` passes `{ signal }` second, so a function that forwards it can be cancelled. `mutation(fn, options)` passes `options` second on every run, for a progress listener or a signal; TanStack's mutation context never reaches the function.
+- A keyed function takes no input or one, then options a caller may leave out: `(input?, options?)`. Adapt several inputs to one object. `query` passes `{ signal }` second. A function that reads it is cancelled when its last observer leaves; one that never reads it runs to the end. `mutation(fn, options)` passes `options` second on every run, for a progress listener or a signal; TanStack's mutation context never reaches the function.
 - `query` and `mutation` take any Result-returning function with a `key` of strings. A client that already knows each call's name can attach the key itself and skip `keyed`.
 - A namespace can have more than one part. For a feature with several kinds of data, key each under its own namespace in a plain object, so functions stay plain verbs and the handle adds the noun: `folder = { notes: keyed(['folder', 'notes'], { delete: notes.delete }) }`, then `const deleteNote = createMutation(() => mutation(folder.notes.delete))`.
 - TanStack runs mutations in parallel. To make a group take turns, in order, give its prefix a shared scope: `client.setMutationDefaults(['folder'], { scope: { id: 'folder' } })`. The prefix decides who waits, so key a write outside it when it must not hold up the others.
@@ -47,7 +47,7 @@ update.mutate({ id: userId, name: 'Ada' });
   - one use: spread, `createQuery(() => ({ ...query(users.list), select: (all) => all.length }))`;
   - a function or namespace: client defaults by key, `client.setQueryDefaults(users.list.key, {...})` or `setMutationDefaults`;
   - a variant several components share: spread into the adapter's `mutationOptions`/`queryOptions`, which infers callbacks without annotations, and reach the cache through query keys: `onSuccess: (saved, _in, _r, { client }) => client.setQueryData(query(users.get, { id: saved.id }).queryKey, saved)`.
-- For an optimistic update shown in one place, render `mutation.variables` while pending and leave the cache alone. Update the cache in `onMutate`, with rollback in `onError`, only when several places must show it.
+- For an optimistic update shown in one place, render the mutation's `variables` while pending and leave the cache alone. Update the cache in `onMutate`, with rollback in `onError`, only when several places must show it.
 - Matching defaults merge in registration order, not by specificity: register the broad prefix first.
 - `keyed` uses a plain object's own enumerable string entries. Numeric names become strings; symbols are skipped. Functions are called without a receiver: bind them, and annotate the parameters of new wrappers.
 - The input is the key: keep it stable and JSON-serializable. `query(fn)` and `query(fn, {})` are different entries.
