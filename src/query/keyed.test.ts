@@ -49,6 +49,12 @@ describe("keyed", () => {
 		expect(await users.updateUser(user)).toEqual(Ok(user));
 	});
 
+	it("preserves generic inference for plain calls", () => {
+		const api = keyed(["local"], { echo: <T>(value: T) => Ok(value) });
+		expectTypeOf(api.echo("hello").data).toEqualTypeOf<string>();
+		expectTypeOf(api.echo(42).data).toEqualTypeOf<number>();
+	});
+
 	it("keys the same function apart under two namespaces", () => {
 		const a = keyed(["a"], { getUser });
 		const b = keyed(["b", "nested"], { getUser });
@@ -566,6 +572,31 @@ describe("a function keyed elsewhere", () => {
 	});
 });
 
+it("keeps required inputs that admit undefined and infers one-sided Results", () => {
+	const api = keyed(["users"], {
+		lookup: (id: string | undefined, _options?: { signal?: AbortSignal }) =>
+			Ok(id ?? null),
+		refuse: async () => Err(missing),
+	});
+	const client = new QueryClient();
+	const options = query(api.lookup, undefined);
+	expectTypeOf(client.getQueryData(options.queryKey)).toEqualTypeOf<
+		string | null | undefined
+	>();
+	expectTypeOf<
+		(typeof options.queryKey)[typeof dataTagErrorSymbol]
+	>().toEqualTypeOf<never>();
+	expectTypeOf(options.queryKey[2].length).toEqualTypeOf<0 | 1>();
+	expect<unknown>(options.queryKey).toEqual(["users", "lookup", []]);
+	const refusal = new MutationObserver(client, mutation(api.refuse));
+	expectTypeOf(refusal.mutate).returns.toEqualTypeOf<Promise<never>>();
+	expectTypeOf(
+		refusal.getCurrentResult().error,
+	).toEqualTypeOf<NotFound | null>();
+	// @ts-expect-error undefined is a valid value, but callers must supply the argument
+	query(api.lookup);
+});
+
 describe("type errors", () => {
 	it("an unannotated wrapper cannot silently accept any input", () => {
 		const users = keyed(["users"], { get: (id) => getUser(id) });
@@ -598,11 +629,16 @@ describe("type errors", () => {
 		});
 	});
 
-	it("more than one input is refused by name", () => {
+	it("rejects extra arguments and incompatible query options", () => {
 		const users = keyed(["users"], {
 			two: (_id: string, _name: string) => Ok(null),
 			paged: (_term: string, _page?: number) => Ok(null),
-			rest: (..._args: string[]) => Ok(null),
+			rest: (..._args: unknown[]) => Ok(null),
+			third: (
+				_id: string,
+				_options?: { signal?: AbortSignal },
+				_extra?: string,
+			) => Ok(null),
 		});
 		// @ts-expect-error adapt two inputs to one object
 		query(users.two, "u1");
@@ -614,5 +650,9 @@ describe("type errors", () => {
 		query(users.rest, "a");
 		// @ts-expect-error unbounded rest arguments are refused
 		mutation(users.rest);
+		// @ts-expect-error even an optional third argument has no place in a query
+		query(users.third, "u1");
+		// @ts-expect-error only an input and options can reach a mutation
+		mutation(users.third);
 	});
 });

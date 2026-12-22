@@ -128,10 +128,13 @@ export const Err = <E>(error: E): Err<E> => ({ error, data: null });
  * type MyErrorResult = Err<string>;
  * type ErrorValueType = UnwrapOk<MyErrorResult>; // ErrorValueType is never
  * ```
+ *
+ * `Err<never>` is structurally assignable to `Ok<null>`, but can never occur.
  */
-export type UnwrapOk<R extends Result<unknown, unknown>> = R extends Ok<infer U>
-	? U
-	: never;
+export type UnwrapOk<R extends Result<unknown, unknown>> = Extract<
+	Exclude<R, Err<never>>,
+	Ok<unknown>
+>["data"];
 
 /**
  * Utility type to extract the error value's type `E` from a `Result<T, E>` type.
@@ -150,12 +153,13 @@ export type UnwrapOk<R extends Result<unknown, unknown>> = R extends Ok<infer U>
  * type MySuccessResult = Ok<number>;
  * type SuccessValueType = UnwrapErr<MySuccessResult>; // SuccessValueType is never
  * ```
+ *
+ * The error field discriminates the variants even when success carries null.
  */
-export type UnwrapErr<R extends Result<unknown, unknown>> = R extends Err<
-	infer E
->
-	? E
-	: never;
+export type UnwrapErr<R extends Result<unknown, unknown>> = Exclude<
+	R,
+	Ok<unknown>
+>["error"];
 
 /**
  * Type guard to runtime check if an unknown value is a valid `Result<T, E>`.

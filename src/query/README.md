@@ -51,7 +51,7 @@ await users.update({ id: userId, name: 'Ada' }); // a plain call: no cache, no c
 
 `keyed`, `query` and `mutation` never call a function. Functions may return a Result or a promise of one; no client is captured and the service API does not change.
 
-Nothing marks a function as a read or a write. The same function can be observed in one place and run in another, and the place that uses it says which.
+Use `query` only for operations that are safe to repeat. TanStack can refetch automatically. Use `mutation` for writes, even when they return the updated record.
 
 ### A plain call skips the client
 
@@ -215,7 +215,7 @@ Options callbacks such as these run for every execution. The callbacks passed to
 
 ### Function signatures and inference limits
 
-- A keyed function takes no input or one, then options a caller may leave out: `(input?, options?)`. Adapt several inputs to one object. `query` and `mutation` refuse any other shape with a type error that says so.
+- A keyed function takes no input or one, then options a caller may leave out: `(input?, options?)`. Combine several inputs into one object. An optional second argument is reserved for execution options.
 - `query` calls the function with its input and then `{ signal }`, TanStack's abort signal. A function that reads the signal is cancelled when its last observer leaves. One that never reads it runs to the end and fills the cache.
 - `mutation(fn, options)` passes `options` after the input on every run, for a function that takes a progress listener or a signal. TanStack's own mutation context never reaches the function. Optional inputs become `T | void`, so `mutate()` may omit them; `runMutation` still takes a third argument, `undefined`.
 - `keyed` maps a plain object's own enumerable string properties. Numeric names become strings; symbols are skipped. Functions are called without a receiver, so pass bound methods or closures, and annotate the parameters of a new wrapper. Spread an object typed by an interface: `keyed(['users'], { ...service })`. Keying a keyed function again replaces its key.

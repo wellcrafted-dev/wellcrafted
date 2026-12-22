@@ -65,9 +65,9 @@ await users.update({ id: userId, name: 'Ada' }); // a plain call
 | `query(users.get, input).queryKey` | The native key, tagged with the cached data and error types |
 | `mutation(users.update)` | Mutation options with `mutationKey: ['users', 'update']` and a Result-adapting `mutationFn` |
 
-A keyed function is not marked as a read or a write. The same function can be
-observed in one component and run in another; a write that returns a record can
-be read as a query.
+A key identifies the function. Only observe operations that are safe to
+repeat, since TanStack can refetch automatically. Run a write through
+`mutation` even when it returns a record.
 
 Query keys are `[...key, input]`, where `input` is one list holding the supplied
 input, `[]` for none. The list separates the input from namespace paths:
@@ -99,9 +99,10 @@ knowing the function.
   the function's input. TanStack's mutation context is never passed, so it
   cannot become a function's transport options.
 
-Any other shape is a type error that names the rule: a required second
-parameter, a third parameter, rest arguments, or, for `query`, a second
-parameter that cannot hold `{ signal }`.
+The call signature checks whether the function accepts the options the
+adapter supplies. The parameter tuple preserves the difference between
+`input?: T` and `input: T | undefined` and rules out extra parameters and
+unbounded rest arguments.
 
 ### Where behavior goes
 

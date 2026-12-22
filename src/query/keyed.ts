@@ -1,87 +1,67 @@
 import type { MutationObserverOptions } from "@tanstack/query-core";
-import type { Result } from "../result/index.js";
+import type { Result, UnwrapErr, UnwrapOk } from "../result/index.js";
 import {
 	type ResultQueryOptions,
 	resultMutationOptions,
 	resultQueryOptions,
 } from "./utils.js";
 
-type MaybePromise<T> = T | Promise<T>;
-type ResultFn = (...args: never[]) => MaybePromise<Result<unknown, unknown>>;
-type KeyedFn = ResultFn & { readonly key: readonly string[] };
+type Answer = Result<unknown, unknown>;
+type ResultFn = (...args: never[]) => Answer | Promise<Answer>;
+type Key = readonly string[];
 
-// Exclude the impossible Err<never> branch before inspecting the discriminator.
-// Structural Ok/Err matching alone also treats Err<never> as Ok<null>.
-type ResultData<R> = R extends { error: never }
-	? never
-	: R extends { error: null; data: infer D }
-		? D
-		: never;
-type ResultError<R> = R extends { error: null }
-	? never
-	: R extends { error: infer E }
-		? E
-		: never;
-type Data<F extends ResultFn> = ResultData<Awaited<ReturnType<F>>>;
-type Failure<F extends ResultFn> = ResultError<Awaited<ReturnType<F>>>;
+type QueryContext = { signal: AbortSignal };
 
-/** The input as a caller supplies it: none, required, or optional. */
-type InputOf<F extends ResultFn> = Parameters<F> extends []
-	? []
-	: Parameters<F> extends [infer I, ...unknown[]]
-		? [input: I]
-		: Parameters<F> extends [(infer I)?, ...unknown[]]
-			? [input?: I]
-			: never;
+/**
+ * A constraint on the call an adapter makes. The never defaults leave each
+ * function free to choose its input and options. A query supplies the signal.
+ */
+type KeyedCall<Options = never, Input = never> = {
+	readonly key: Key;
+	(input: Input, options?: Options): Answer | Promise<Answer>;
+};
 
-/** What a function accepts after its input, or `never` when it takes nothing more. */
-type OptionsOf<F extends ResultFn> = Parameters<F> extends [unknown?]
-	? never
-	: Parameters<F>[1];
-
-type Variables<F extends ResultFn> = InputOf<F> extends []
-	? // biome-ignore lint/suspicious/noConfusingVoidType: TanStack void variables permit omitted mutation inputs.
-		void
-	: InputOf<F> extends [infer I]
+/** Keep the input tuple intact, including the difference between x?: T and x: T | undefined. */
+type Input<Args extends unknown[]> = Args extends [unknown?]
+	? Args
+	: Args extends [...infer I extends [unknown?], options?: unknown]
 		? I
-		: InputOf<F> extends [(infer I)?]
-			? // biome-ignore lint/suspicious/noConfusingVoidType: Optional inputs use TanStack void variables.
-				I | void
-			: never;
+		: never;
 
-type OneInput =
-	"wellcrafted/query: a keyed function takes one input, then optional options; adapt it to one object";
-type SignalSecond =
-	"wellcrafted/query: a query passes { signal } as the second argument; adapt extra arguments to one object";
+type Options<Args extends unknown[]> = Args extends [unknown?, unknown?]
+	? [options?: Args[1]]
+	: never;
 
-/** One input, then options a caller may leave out. Anything else is refused by name. */
-type Runnable<F extends ResultFn> = Parameters<F> extends [unknown?]
-	? F
-	: Parameters<F> extends [unknown?, unknown?]
-		? undefined extends Parameters<F>[1]
-			? F
-			: OneInput
-		: OneInput;
+type Variables<Args extends unknown[]> =
+	| Args[0]
+	// biome-ignore lint/suspicious/noConfusingVoidType: TanStack permits mutate() when its variables include void.
+	| ([] extends Args ? void : never);
 
-/** Runnable, and its options can hold the signal a query passes. */
-type Watchable<F extends ResultFn> = Parameters<F> extends [unknown?]
-	? F
-	: Runnable<F> extends OneInput
-		? OneInput
-		: { signal: AbortSignal } extends NonNullable<Parameters<F>[1]>
-			? F
-			: SignalSecond;
+// Even a required input can admit undefined, which the cache stores as [].
+type CachedInput<A extends unknown[]> =
+	| A
+	| (undefined extends A[0] ? [] : never);
+
+type Cached<
+	R extends Answer,
+	K extends readonly unknown[],
+> = ResultQueryOptions<UnwrapOk<R>, UnwrapErr<R>, UnwrapOk<R>, UnwrapOk<R>, K>;
+
+type Mutation<R extends Answer, V, K extends Key> = MutationObserverOptions<
+	UnwrapOk<R>,
+	UnwrapErr<R>,
+	V
+> & { mutationKey: K };
 
 /** A function keyed before loses that key, so keying it again gives one key. */
 type Unkeyed<F extends ResultFn> = F extends { key: unknown }
 	? (...args: Parameters<F>) => ReturnType<F>
 	: F;
 
-/** `Fn` with the cache key it was given. */
-export type Keyed<
-	Fn extends ResultFn,
-	K extends readonly string[] = readonly string[],
-> = Fn & { readonly key: K };
+/** Keep the original call signatures, including generics, when adding a key. */
+export type Keyed<Fn extends ResultFn, K extends Key = Key> = Fn & {
+	readonly key: K;
+};
 
 /**
  * Give each function a `key`: the namespace, then its own name.
@@ -105,10 +85,7 @@ export type Keyed<
  * createMutation(() => mutation(users.update));
  * ```
  */
-export function keyed<
-	const N extends readonly string[],
-	M extends Record<string, ResultFn>,
->(
+export function keyed<const N extends Key, M extends Record<string, ResultFn>>(
 	namespace: N,
 	methods: M,
 ): {
@@ -116,15 +93,19 @@ export function keyed<
 		Unkeyed<M[K]>,
 		readonly [...N, `${K}`]
 	>;
-} {
+};
+export function keyed(namespace: Key, methods: Record<string, ResultFn>) {
 	return Object.fromEntries(
-		Object.entries(methods).map(([name, method]) => [
-			name,
-			Object.assign((...args: never[]) => method(...args), {
-				key: Object.freeze([...namespace, name]),
-			}),
-		]),
-	) as never;
+		Object.entries(methods).map(
+			([name, method]) =>
+				[
+					name,
+					Object.assign((...args: never[]) => method(...args), {
+						key: Object.freeze([...namespace, name]),
+					}),
+				] as const,
+		),
+	);
 }
 
 /**
@@ -144,30 +125,24 @@ export function keyed<
  * client.invalidateQueries({ queryKey: users.get.key });   // every input
  * ```
  */
-export function query<F extends KeyedFn>(
-	fn: F & Watchable<F>,
-	...input: InputOf<F>
-): ResultQueryOptions<
-	Data<F>,
-	Failure<F>,
-	Data<F>,
-	Data<F>,
-	readonly [...F["key"], InputOf<F>]
-> {
-	const key: F["key"] = fn.key;
-	const call = fn as unknown as (
-		input: unknown,
-		options: { signal: AbortSignal },
-	) => MaybePromise<Result<Data<F>, Failure<F>>>;
-	// `query(fn)` and `query(fn, undefined)` are one cache entry.
-	const given = (input[0] === undefined ? [] : input) as InputOf<F>;
+export function query<F extends KeyedCall<QueryContext>>(
+	fn: F,
+	...input: Input<Parameters<F>>
+): Cached<
+	Awaited<ReturnType<F>>,
+	readonly [...F["key"], CachedInput<Input<Parameters<F>>>]
+>;
+export function query(
+	fn: KeyedCall<QueryContext, unknown>,
+	input?: unknown,
+): unknown {
+	// Omitted and explicit undefined share a cache entry.
+	const given = input === undefined ? [] : [input];
 	return resultQueryOptions({
-		queryKey: [...key, given] as const,
+		queryKey: [...fn.key, given] as const,
 		queryFn: (context) =>
-			call(given[0], {
-				// TanStack cancels a fetch whose signal was read once its last
-				// observer leaves. Reading it only on request leaves that choice
-				// to the function.
+			fn(input, {
+				// Only reading the signal opts into cancellation when the last observer leaves.
 				get signal() {
 					return context.signal;
 				},
@@ -190,21 +165,16 @@ export function query<F extends KeyedFn>(
  * createMutation(() => mutation(files.upload, { onUpdate: showProgress }));
  * ```
  */
-export function mutation<F extends KeyedFn>(
-	fn: F & Runnable<F>,
-	options?: OptionsOf<F>,
-): MutationObserverOptions<Data<F>, Failure<F>, Variables<F>> & {
-	mutationKey: F["key"];
-} {
-	const mutationKey: F["key"] = fn.key;
-	const call = fn as unknown as (
-		input: unknown,
-		options: unknown,
-	) => MaybePromise<Result<Data<F>, Failure<F>>>;
+export function mutation<F extends KeyedCall>(
+	fn: F,
+	...options: Options<Parameters<F>>
+): Mutation<Awaited<ReturnType<F>>, Variables<Parameters<F>>, F["key"]>;
+export function mutation(fn: KeyedCall<unknown, unknown>, options?: unknown) {
+	const mutationKey = fn.key;
 	return {
 		...resultMutationOptions({
 			mutationKey,
-			mutationFn: (input: Variables<F>) => call(input, options),
+			mutationFn: (input: unknown) => fn(input, options),
 		}),
 		mutationKey,
 	};
