@@ -585,6 +585,29 @@ describe("defineErrors - edge cases", () => {
 		});
 	});
 
+	it("refuses a field whose type says nothing about what it holds", () => {
+		// `JSON.parse` returns `any`, the usual way one reaches an error
+		type Parsed = ReturnType<typeof JSON.parse>;
+		defineErrors({
+			// @ts-expect-error `any` could be anything, nested or not
+			Loose: ({ rows }: { rows: { value: Parsed }[] }) => ({
+				message: "x",
+				rows,
+			}),
+			// @ts-expect-error `object` names no fields
+			Bare: ({ context }: { context: object }) => ({ message: "x", context }),
+		});
+	});
+
+	it("accepts a type that contains itself", () => {
+		type Tree = { label?: string; children: Tree[] };
+		const TreeError = defineErrors({
+			Unbalanced: ({ tree }: { tree: Tree }) => ({ message: "x", tree }),
+		});
+		const tree: Tree = { children: [{ label: "leaf", children: [] }] };
+		expect(TreeError.Unbalanced({ tree }).error.tree).toEqual(tree);
+	});
+
 	it("accepts another error as a field, because it is JSON too", () => {
 		const NetworkError = defineErrors({
 			Timeout: ({ host }: { host: string }) => ({

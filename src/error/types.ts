@@ -1,4 +1,3 @@
-import type { JsonValue } from "../json.js";
 import type { Err } from "../result/result.js";
 
 /**
@@ -18,22 +17,31 @@ type NotJson =
 
 /**
  * `T` when every part of it survives `JSON.stringify`; otherwise the part that
- * does not is replaced by a message, so the value stops being assignable.
+ * does not is replaced by something the value cannot be assigned to, so the
+ * variant stops compiling.
  *
  * `undefined` is allowed because an optional field is simply left out of JSON.
+ * The check looks six levels into a field and trusts anything deeper, which
+ * is what lets a type that contains itself (a tree, `JsonValue`) through.
  */
-type JsonField<T> = [T] extends [JsonValue]
+type JsonField<T, Depth extends unknown[] = []> = Depth["length"] extends 6
 	? T
-	: [unknown] extends [T]
-		? NotJson
-		: T extends string | number | boolean | null | undefined
-			? T
-			: // biome-ignore lint/suspicious/noExplicitAny: matches any function
-				T extends (...args: any[]) => any
-				? NotJson
-				: T extends object
-					? { [K in keyof T]: JsonField<T[K]> }
-					: NotJson;
+	: 0 extends 1 & T
+		? // `any` is assignable to everything but `never`, so only `never` refuses it
+			never
+		: [unknown] extends [T]
+			? NotJson
+			: T extends string | number | boolean | null | undefined
+				? T
+				: // biome-ignore lint/suspicious/noExplicitAny: matches any function
+					T extends (...args: any[]) => any
+					? NotJson
+					: T extends object
+						? [keyof T] extends [never]
+							? // `object` and `{}` name no fields, so they could hold anything
+								NotJson
+							: { [K in keyof T]: JsonField<T[K], [...Depth, unknown]> }
+						: NotJson;
 
 /**
  * Per-key validation: tells the user exactly what `name` will be stamped as,
