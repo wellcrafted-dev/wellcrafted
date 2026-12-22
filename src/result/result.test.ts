@@ -1,5 +1,23 @@
-import { describe, expect, test } from "bun:test";
-import { Err, Ok, isErr, isOk } from "./result.js";
+import { describe, expect, expectTypeOf, test } from "bun:test";
+import {
+	Err,
+	isErr,
+	isOk,
+	Ok,
+	type Result,
+	type UnwrapErr,
+	type UnwrapOk,
+} from "./result.js";
+
+test("Result payload types use the error discriminator even for null and impossible branches", () => {
+	expectTypeOf<UnwrapOk<Result<string, never>>>().toEqualTypeOf<string>();
+	expectTypeOf<UnwrapErr<Result<null, Error>>>().toEqualTypeOf<Error>();
+	expectTypeOf<UnwrapOk<Result<string | null, Error>>>().toEqualTypeOf<
+		string | null
+	>();
+	expectTypeOf<UnwrapErr<Ok<null>>>().toEqualTypeOf<never>();
+	expectTypeOf<UnwrapOk<Err<Error>>>().toEqualTypeOf<never>();
+});
 
 describe("Ok / Err structural invariants", () => {
 	test("Ok(null) is valid — 'not found is not an error' is a common pattern", () => {
@@ -34,7 +52,9 @@ describe("Ok / Err structural invariants", () => {
 	test("Err with meaningful values works as expected", () => {
 		expect(Err("string error").error).toBe("string error");
 		expect(Err(new Error("native")).error).toBeInstanceOf(Error);
-		expect(Err({ name: "Tagged", message: "failed" }).error.name).toBe("Tagged");
+		expect(Err({ name: "Tagged", message: "failed" }).error.name).toBe(
+			"Tagged",
+		);
 		expect(Err(0).error).toBe(0);
 		expect(Err(false).error).toBe(false);
 	});
