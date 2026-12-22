@@ -1,14 +1,8 @@
-const MESSAGE_PROPS = [
-	"message",
-	"error",
-	"description",
-	"title",
-	"reason",
-	"details",
-] as const;
-
 /**
  * The message of a caught value, whatever it turns out to be.
+ *
+ * A string `message` is returned as it is. Nothing else is guessed at: a
+ * value without one is shown whole, as JSON, so nothing it says is dropped.
  *
  * Never throws: callers use it inside `catch` blocks, so a hostile value
  * (a throwing getter, a revoked Proxy, a cyclic array) falls back to
@@ -35,16 +29,11 @@ export function messageOf(error: unknown): string {
 	);
 }
 
-/** Returns the first string among the common message properties of a plain or Error object. */
+/** Returns the `message` of a plain or Error object when it is a string. */
 function readMessage(error: object): string | undefined {
 	if (typeof error !== "object" || Array.isArray(error)) return undefined;
-	const errorObj = error as Record<string, unknown>;
-	for (const prop of MESSAGE_PROPS) {
-		if (!(prop in errorObj)) continue;
-		const value = errorObj[prop];
-		if (typeof value === "string") return value;
-	}
-	return undefined;
+	const { message } = error as { message?: unknown };
+	return typeof message === "string" ? message : undefined;
 }
 
 /** Runs `read`, turning a throw into `undefined` so the next fallback runs. */
