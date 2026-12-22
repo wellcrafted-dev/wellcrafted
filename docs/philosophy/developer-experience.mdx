@@ -546,7 +546,6 @@ const UserError = defineErrors({
   Fetch: ({ userId, cause }: { userId: string; cause: unknown }) => ({
     message: `Failed to fetch user ${userId}: ${extractErrorMessage(cause)}`,
     userId,
-    cause,
   }),
 });
 

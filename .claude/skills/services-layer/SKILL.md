@@ -49,7 +49,6 @@ import { Err, Ok, type Result, tryAsync, trySync } from 'wellcrafted/result';
 const CompletionError = defineErrors({
   ConnectionFailed: ({ cause }: { cause: unknown }) => ({
     message: `Connection failed: ${extractErrorMessage(cause)}`,
-    cause,
   }),
   EmptyResponse: ({ providerLabel }: { providerLabel: string }) => ({
     message: `${providerLabel} API returned an empty response`,
@@ -122,7 +121,6 @@ RecorderError.Busy()
 const HttpError = defineErrors({
   Connection: ({ cause }: { cause: unknown }) => ({
     message: `Failed to connect to the server: ${extractErrorMessage(cause)}`,
-    cause,
   }),
   Response: ({ response, body }: { response: { status: number }; body: unknown }) => ({
     message: `HTTP ${response.status}: ${extractErrorMessage(body)}`,
@@ -131,7 +129,6 @@ const HttpError = defineErrors({
   }),
   Parse: ({ cause }: { cause: unknown }) => ({
     message: `Failed to parse response body: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 
@@ -213,12 +210,10 @@ const FsError = defineErrors({
   ReadFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
     message: `Failed to read '${path}': ${extractErrorMessage(cause)}`,
     path,
-    cause,
   }),
   WriteFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
     message: `Failed to write '${path}': ${extractErrorMessage(cause)}`,
     path,
-    cause,
   }),
 });
 ```
@@ -312,15 +307,12 @@ import { Err, Ok, type Result, tryAsync, trySync } from 'wellcrafted/result';
 const AutostartError = defineErrors({
   CheckFailed: ({ cause }: { cause: unknown }) => ({
     message: `Failed to check autostart: ${extractErrorMessage(cause)}`,
-    cause,
   }),
   EnableFailed: ({ cause }: { cause: unknown }) => ({
     message: `Failed to enable autostart: ${extractErrorMessage(cause)}`,
-    cause,
   }),
   DisableFailed: ({ cause }: { cause: unknown }) => ({
     message: `Failed to disable autostart: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 type AutostartError = InferErrors<typeof AutostartError>;
@@ -361,11 +353,9 @@ const RecorderError = defineErrors({
   }),
   StreamAcquisition: ({ cause }: { cause: unknown }) => ({
     message: `Failed to acquire recording stream: ${extractErrorMessage(cause)}`,
-    cause,
   }),
   InitFailed: ({ cause }: { cause: unknown }) => ({
     message: `Failed to initialize recorder. ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 type RecorderError = InferErrors<typeof RecorderError>;
@@ -518,7 +508,6 @@ export type TextService = {
 const TextError = defineErrors({
   ClipboardWriteFailed: ({ cause }: { cause: unknown }) => ({
     message: `Clipboard write failed: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 
@@ -585,14 +574,12 @@ const RecorderError = defineErrors({
   // Wrapping an unknown cause with context
   MicrophoneUnavailable: ({ cause }: { cause: unknown }) => ({
     message: `Unable to connect to the selected microphone: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 
   // User-actionable message with file context
   ConfigParseFailed: ({ filename, cause }: { filename: string; cause: unknown }) => ({
     message: `Failed to parse configuration file. Please check that ${filename} contains valid JSON. ${extractErrorMessage(cause)}`,
     filename,
-    cause,
   }),
 });
 ```

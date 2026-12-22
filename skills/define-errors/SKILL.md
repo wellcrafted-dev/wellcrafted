@@ -18,7 +18,7 @@ import {
 
 1. All variants for a domain live in one `defineErrors` call — never spread across multiple calls
 2. The factory returns `{ message, ...fields }` — no `.withMessage()` or `.withContext()` chains
-3. `cause: unknown` is a field like any other — accept it in input, forward in return
+3. `cause: unknown` is an input, not a field: read it into the message and leave it out of the return. Every field is JSON, and a caught value is not. Another wellcrafted error is, so it can be a field
 4. Call `extractErrorMessage(cause)` inside the factory, never at the call site
 5. Each call like `MyError.Variant({ ... })` returns `Err(...)` automatically
 6. Shadow the const with a same-name type using `InferErrors`
@@ -72,12 +72,10 @@ const FileError = defineErrors({
   ReadFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
     message: `Failed to read '${path}': ${extractErrorMessage(cause)}`,
     path,
-    cause,
   }),
   WriteFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
     message: `Failed to write '${path}': ${extractErrorMessage(cause)}`,
     path,
-    cause,
   }),
 });
 type FileError = InferErrors<typeof FileError>;
@@ -93,7 +91,6 @@ const HttpError = defineErrors({
   Connection: ({ url, cause }: { url: string; cause: unknown }) => ({
     message: `Failed to connect to ${url}: ${extractErrorMessage(cause)}`,
     url,
-    cause,
   }),
   Timeout: ({ url, ms }: { url: string; ms: number }) => ({
     message: `Request to ${url} timed out after ${ms}ms`,
@@ -115,7 +112,7 @@ type TimeoutError = InferError<typeof HttpError.Timeout>;
 
 ### Composing errors across layers
 
-Each layer defines its own error vocabulary. Inner errors become `cause` fields in higher-level errors.
+Each layer defines its own error vocabulary. A factory takes what was caught as `cause`, reads its message, and does not store it.
 
 ```typescript
 // Low-level: HTTP errors
@@ -123,20 +120,18 @@ const HttpError = defineErrors({
   Connection: ({ url, cause }: { url: string; cause: unknown }) => ({
     message: `Failed to connect to ${url}: ${extractErrorMessage(cause)}`,
     url,
-    cause,
   }),
 });
 
-// High-level: domain errors wrap HTTP errors via cause
+// High-level: the domain names its own failures
 const UserError = defineErrors({
   FetchFailed: ({ userId, cause }: { userId: string; cause: unknown }) => ({
     message: `Failed to fetch user ${userId}: ${extractErrorMessage(cause)}`,
     userId,
-    cause,
   }),
 });
 
-// The HTTP error becomes cause in the domain error
+// The caught value goes in as cause
 const { data, error } = await tryAsync({
   try: () => fetch(`/api/users/${userId}`),
   catch: (cause) => UserError.FetchFailed({ userId, cause }),
@@ -197,7 +192,6 @@ const UserError = defineErrors({
   }),
   CreateFailed: ({ cause }: { cause: unknown }) => ({
     message: `Failed to create user: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 ```
@@ -210,7 +204,6 @@ const DbError = defineErrors({
   Failed: ({ operation, cause }: { operation: string; cause: unknown }) => ({
     message: `Failed to ${operation}: ${extractErrorMessage(cause)}`,
     operation,
-    cause,
   }),
 });
 
@@ -218,11 +211,9 @@ const DbError = defineErrors({
 const DbError = defineErrors({
   QueryFailed: ({ cause }: { cause: unknown }) => ({
     message: `Query failed: ${extractErrorMessage(cause)}`,
-    cause,
   }),
   InsertFailed: ({ cause }: { cause: unknown }) => ({
     message: `Insert failed: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 ```

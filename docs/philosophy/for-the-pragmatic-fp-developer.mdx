@@ -45,7 +45,6 @@ const UserError = defineErrors({
   CreateFailed: ({ email, cause }: { email: string; cause: unknown }) => ({
     message: `Failed to create user ${email}: ${extractErrorMessage(cause)}`,
     email,
-    cause,
   }),
 });
 type UserError = InferErrors<typeof UserError>;

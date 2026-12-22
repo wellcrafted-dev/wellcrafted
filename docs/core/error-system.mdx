@@ -152,20 +152,19 @@ RecordingError.RecorderBusy();
 // → Err({ name: 'RecorderBusy', message: 'A recording is already in progress' })
 ```
 
-### Tier 2: Cause-Wrapping Error
+### Tier 2: Error From a Caught Value
 
-For errors that wrap a caught error. Accept `cause: unknown` and call `extractErrorMessage` inside the message template, not at the call site:
+For errors made from a caught value. Accept `cause: unknown`, read it into the message with `extractErrorMessage` inside the template, and leave it out of the fields:
 
 ```typescript
 const AudioError = defineErrors({
   PlaySound: ({ cause }: { cause: unknown }) => ({
     message: `Failed to play sound: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 
 AudioError.PlaySound({ cause: error });
-// → Err({ name: 'PlaySound', message: 'Failed to play sound: Audio context not initialized', cause: <original error> })
+// → Err({ name: 'PlaySound', message: 'Failed to play sound: Audio context not initialized' })
 ```
 
 <Tip>
@@ -200,7 +199,7 @@ When a `catch` block hands you `unknown`, the constructor should own the convers
 
 ### Preferred: Transform Inside the Constructor
 
-Accept `cause: unknown`, call `extractErrorMessage(cause)` in the message template, and store the raw `cause` for programmatic access:
+Accept `cause: unknown` and call `extractErrorMessage(cause)` in the message template:
 
 ```typescript
 import { defineErrors, extractErrorMessage } from 'wellcrafted/error';
@@ -208,7 +207,6 @@ import { defineErrors, extractErrorMessage } from 'wellcrafted/error';
 const AudioError = defineErrors({
   PlaySound: ({ cause }: { cause: unknown }) => ({
     message: `Failed to play sound: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 
@@ -220,13 +218,12 @@ try {
 }
 ```
 
-The resulting error carries both a human-readable `message` and the original `cause`:
+The resulting error is plain JSON. The message holds what the caught value said, and the caught value itself stays behind:
 
 ```json
 {
   "name": "PlaySound",
-  "message": "Failed to play sound: The AudioContext was not allowed to start",
-  "cause": { /* original error object */ }
+  "message": "Failed to play sound: The AudioContext was not allowed to start"
 }
 ```
 
@@ -247,111 +244,8 @@ This scatters presentation logic across every `catch` block instead of centraliz
 
 - **Constructor owns the template.** It already decides the message format; it should also decide how raw inputs become strings.
 - **Call sites pass raw data.** Callers hand over what they have; the constructor does the rest.
-- **`cause` stays available.** Storing `cause: unknown` means consumers can inspect the original error programmatically, not just read a stringified version.
+- **Every field stays JSON.** A caught value is not JSON: an `Error` serializes to `{}`. Its text goes into the message, so the error can be logged, sent and stored as it is.
 - **Same principle as Rust's `#[from]`.** In `thiserror`, the `#[from]` attribute tells the variant to handle conversion automatically. The call site just wraps; the definition owns the transform.
-
-## Error Chaining
-
-There is no dedicated cause step. If you need to chain errors, model `cause` as just another field:
-
-```typescript
-import { defineErrors, type InferErrors } from 'wellcrafted/error';
-
-// Define errors for each layer
-const NetworkError = defineErrors({
-  SocketTimeout: ({ host, port, timeout }: { host: string; port: number; timeout: number }) => ({
-    message: `Socket timeout after ${timeout}ms`,
-    host,
-    port,
-    timeout,
-  }),
-});
-type NetworkError = InferErrors<typeof NetworkError>;
-
-const DbError = defineErrors({
-  Connection: ({ retries, cause }: { retries: number; cause: NetworkError }) => ({
-    message: 'Failed to connect to database',
-    retries,
-    cause,
-  }),
-});
-type DbError = InferErrors<typeof DbError>;
-
-const UserServiceError = defineErrors({
-  FetchProfile: ({ userId, cause }: { userId: string; cause: DbError }) => ({
-    message: 'Could not fetch user profile',
-    userId,
-    cause,
-  }),
-});
-type UserServiceError = InferErrors<typeof UserServiceError>;
-
-const ApiError = defineErrors({
-  Internal: ({ endpoint, statusCode, cause }: { endpoint: string; statusCode: number; cause: UserServiceError }) => ({
-    message: 'Internal server error',
-    endpoint,
-    statusCode,
-    cause,
-  }),
-});
-
-// Low-level network error
-const networkError = NetworkError.SocketTimeout({
-  host: "db.example.com", port: 5432, timeout: 5000
-});
-
-// Wrapped by database layer
-const dbError = DbError.Connection({
-  retries: 3, cause: networkError.error
-});
-
-// Wrapped by service layer
-const serviceError = UserServiceError.FetchProfile({
-  userId: "123", cause: dbError.error
-});
-
-// Wrapped by API handler
-const apiError = ApiError.Internal({
-  endpoint: "/api/users/123", statusCode: 500, cause: serviceError.error
-});
-
-// The entire error chain is JSON-serializable!
-console.log(JSON.stringify(apiError, null, 2));
-```
-
-**The serialized output shows the complete chain:**
-
-```json
-{
-  "name": "Internal",
-  "message": "Internal server error",
-  "endpoint": "/api/users/123",
-  "statusCode": 500,
-  "cause": {
-    "name": "FetchProfile",
-    "message": "Could not fetch user profile",
-    "userId": "123",
-    "cause": {
-      "name": "Connection",
-      "message": "Failed to connect to database",
-      "retries": 3,
-      "cause": {
-        "name": "SocketTimeout",
-        "message": "Socket timeout after 5000ms",
-        "host": "db.example.com",
-        "port": 5432,
-        "timeout": 5000
-      }
-    }
-  }
-}
-```
-
-This chaining pattern provides:
-- **Complete error trace**: See exactly how an error bubbled up through your stack
-- **Layer-specific fields**: Each layer adds its own debugging information as flat fields
-- **JSON-serializable**: Unlike JavaScript stack traces, this survives any serialization
-- **Type-safe**: Each error in the chain maintains full TypeScript typing
 
 ## Creating Domain-Specific Errors
 
@@ -531,10 +425,9 @@ const AppError = defineErrors({
     message: 'Network request failed',
   }),
 
-  // Tier 2: Cause-wrapping
+  // Tier 2: From a caught value
   Parse: ({ cause }: { cause: unknown }) => ({
     message: `Parse failed: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 
   // Tier 3: Structured data
@@ -776,9 +669,8 @@ Transform errors where you can add context:
 ```typescript
 const UserServiceError = defineErrors({
   FetchProfile: ({ userId, cause }: { userId: string; cause: DbError }) => ({
-    message: 'Failed to fetch user profile',
+    message: `Failed to fetch user profile: ${cause.message}`,
     userId,
-    cause,
   }),
 });
 
@@ -802,16 +694,14 @@ Structure your errors to answer these questions:
 - **What went wrong?** (message)
 - **Where did it happen?** (name)
 - **What data caused it?** (fields)
-- **What was the root cause?** (cause field if chained)
 
 ```typescript
 const PaymentError = defineErrors({
   Processing: ({ orderId, amount, cardLast4, cause }: { orderId: string; amount: number; cardLast4: string; cause: CardValidationError }) => ({
-    message: 'Payment processing failed',
+    message: `Payment processing failed: ${cause.message}`,
     orderId,
     amount,
     cardLast4,
-    cause,
   }),
 });
 
@@ -978,7 +868,6 @@ The TaggedError system transforms error handling from an afterthought to a first
 - **Serializable**: Works across all JavaScript boundaries
 - **Type-safe**: Full TypeScript discrimination support
 - **Debuggable**: Rich fields for troubleshooting
-- **Composable**: Errors can be chained via cause fields
 
 By treating errors as data rather than control flow, you gain predictability, testability, and maintainability in your error handling.
 

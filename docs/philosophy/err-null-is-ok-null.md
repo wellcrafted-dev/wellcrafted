@@ -147,7 +147,6 @@ And the deeper rule, which the tagged-errors idiom expresses automatically:
 const Errors = defineErrors({
   Unexpected: ({ cause }: { cause: unknown }) => ({
     message: extractErrorMessage(cause),
-    cause,
   }),
 });
 
@@ -157,7 +156,7 @@ const result = await tryAsync({
 });
 ```
 
-The tagged error `{ name: 'Unexpected', message, cause, ... }` is always non-null; it's a constructed object. `Err(taggedError)` produces `{ error: taggedError, data: null }`, which has a non-null error side. `isErr` reads it correctly. The shape's invariant is preserved, and the author didn't have to know the invariant existed.
+The tagged error `{ name: 'Unexpected', message, ... }` is always non-null; it's a constructed object. `Err(taggedError)` produces `{ error: taggedError, data: null }`, which has a non-null error side. `isErr` reads it correctly. The shape's invariant is preserved, and the author didn't have to know the invariant existed.
 
 ## The meta-lesson
 

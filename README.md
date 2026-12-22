@@ -68,7 +68,6 @@ export const ElevenLabsError = defineErrors({
   }),
   Unexpected: ({ cause }: { cause: unknown }) => ({
     message: extractErrorMessage(cause),
-    cause,
   }),
 });
 export type ElevenLabsError = InferErrors<typeof ElevenLabsError>;
@@ -97,7 +96,7 @@ if (error) {
   switch (error.name) {
     case "MissingApiKey": return promptForKey();
     case "FileTooLarge":  return warn(`Audio too large: ${error.sizeMb}MB`);
-    case "Unexpected":    return report(error.cause);
+    case "Unexpected":    return report(error.message);
   }
 }
 showTranscript(data); // data is string, error is null
@@ -124,7 +123,6 @@ const UserError = defineErrors({
   CreateFailed: ({ email, cause }: { email: string; cause: unknown }) => ({
     message: `Failed to create user ${email}: ${extractErrorMessage(cause)}`,
     email,
-    cause,
   }),
 });
 type UserError = InferErrors<typeof UserError>;
@@ -169,14 +167,14 @@ const { data: items } = trySync({
 
 ## Compose across layers
 
-Each layer defines its own vocabulary and folds the layer below into a `cause` field. `extractErrorMessage` formats that cause inside the factory, so call sites stay clean. You propagate with a plain `if (error) return` (there is no `?` operator; see [what you give up](#what-you-give-up)).
+Each layer defines its own vocabulary. A factory takes what was caught as `cause` and reads its message with `extractErrorMessage`, so call sites stay clean. You propagate with a plain `if (error) return` (there is no `?` operator; see [what you give up](#what-you-give-up)).
 
 ```typescript
 async function getUser(userId: string): Promise<Result<User, UserServiceError>> {
   const { data: response, error } = await tryAsync({
     try: () => fetch(`/api/users/${userId}`),
     catch: (cause) => UserServiceError.FetchFailed({ userId, cause }),
-    //                  raw fetch error becomes cause ^^^^^
+    //                  raw fetch error goes in as cause ^^^^^
   });
   if (error) return Err(error); // propagate as-is
 
@@ -185,7 +183,7 @@ async function getUser(userId: string): Promise<Result<User, UserServiceError>> 
 }
 ```
 
-Your tagged fields are plain data, so the chain logs and crosses the wire cleanly. The raw `cause` is the exception: it serializes only as well as whatever you caught, which is why the factories above fold it through `extractErrorMessage` into the `message` string.
+Every field is plain data, so the error logs and crosses the wire as it is. The caught value is not stored: it serializes only as well as whatever you caught, so the factory reads its message and leaves it behind.
 
 ## The Result type
 

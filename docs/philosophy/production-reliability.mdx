@@ -501,37 +501,6 @@ wellcrafted errors:
 
 **Debugging impact**: You know exactly what request failed, why it failed, what the user was trying to do, and what retry attempts were made. No guesswork, no "I can't reproduce this" responses.
 
-### Error Chains That Tell the Full Story
-
-```typescript
-// Service layer error
-const databaseError = {
-  name: "DatabaseError",
-  message: "Connection timeout",
-  query: "SELECT * FROM users WHERE id = ?",
-  timeout: 5000,
-};
-
-// API layer enrichment
-const apiError = {
-  name: "ApiError",
-  message: "Failed to fetch user",
-  userId: "user_123",
-  endpoint: "/api/users/user_123",
-};
-
-// Application layer enrichment
-const userError = {
-  name: "UserError",
-  message: "Profile load failed",
-  feature: "profile-page",
-  userId: "user_123",
-  userAgent: "Chrome/91.0",
-};
-```
-
-**Debugging impact**: You can trace the error from the database connection timeout, through the API layer, to the specific user action that triggered it. Every layer adds relevant context without losing the original failure details.
-
 ## Monitoring and Alerting
 
 ### Structured Error Metrics
