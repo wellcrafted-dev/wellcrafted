@@ -12,7 +12,6 @@ import { tapErr } from "./tap-err.js";
 const TestError = defineErrors({
 	Boom: ({ cause }: { cause: unknown }) => ({
 		message: `boom: ${extractErrorMessage(cause)}`,
-		cause,
 	}),
 	Bad: ({ path }: { path: string }) => ({
 		message: `bad at ${path}`,
