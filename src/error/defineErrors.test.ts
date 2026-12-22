@@ -243,7 +243,6 @@ describe("defineErrors - mixed function shapes", () => {
 		}) => ({
 			message: `Failed to ${operation}: ${extractErrorMessage(cause)}`,
 			operation,
-			cause,
 		}),
 
 		// Call-site message
@@ -310,7 +309,6 @@ describe("defineErrors - type extraction", () => {
 	const HttpError = defineErrors({
 		Connection: ({ cause }: { cause: unknown }) => ({
 			message: `Failed to connect: ${extractErrorMessage(cause)}`,
-			cause,
 		}),
 		Response: ({
 			status,
@@ -327,7 +325,6 @@ describe("defineErrors - type extraction", () => {
 		}),
 		Parse: ({ cause }: { cause: unknown }) => ({
 			message: `Failed to parse response body: ${extractErrorMessage(cause)}`,
-			cause,
 		}),
 	});
 
@@ -338,7 +335,6 @@ describe("defineErrors - type extraction", () => {
 			Readonly<{
 				name: "Connection";
 				message: string;
-				cause: unknown;
 			}>
 		>();
 	});
@@ -575,22 +571,38 @@ describe("defineErrors - edge cases", () => {
 		expect(result.error.name).toBe("Empty");
 	});
 
-	it("cause is just another field if you want it", () => {
-		const BackendError = defineErrors({
-			Failure: ({ backend, cause }: { backend: string; cause: unknown }) => ({
-				message: `${backend} failed: ${extractErrorMessage(cause)}`,
-				backend,
+	it("refuses a field that is not JSON", () => {
+		defineErrors({
+			// @ts-expect-error a caught value is `unknown`, which is not JSON
+			Caught: ({ cause }: { cause: unknown }) => ({ message: "x", cause }),
+			// @ts-expect-error a Date does not survive JSON.stringify
+			Dated: ({ at }: { at: Date }) => ({ message: "x", at }),
+			// @ts-expect-error neither does a function, however deep it sits
+			Nested: ({ steps }: { steps: { run: () => void }[] }) => ({
+				message: "x",
+				steps,
+			}),
+		});
+	});
+
+	it("accepts another error as a field, because it is JSON too", () => {
+		const NetworkError = defineErrors({
+			Timeout: ({ host }: { host: string }) => ({
+				message: `${host} timed out`,
+				host,
+			}),
+		});
+		const DbError = defineErrors({
+			Connection: ({ cause }: { cause: InferErrors<typeof NetworkError> }) => ({
+				message: `No connection: ${cause.message}`,
 				cause,
 			}),
 		});
 
-		const result = BackendError.Failure({
-			backend: "postgres",
-			cause: "timeout",
+		const { error } = DbError.Connection({
+			cause: NetworkError.Timeout({ host: "db" }).error,
 		});
-		expect(result.error.backend).toBe("postgres");
-		expect(result.error.message).toBe("postgres failed: timeout");
-		expect(result.error.cause).toBe("timeout");
+		expect(JSON.parse(JSON.stringify(error))).toEqual(error);
 	});
 });
 
@@ -614,7 +626,6 @@ describe("defineErrors - the console log test", () => {
 			}) => ({
 				message: `Failed to ${operation}: ${extractErrorMessage(cause)}`,
 				operation,
-				cause,
 			}),
 		});
 
@@ -715,13 +726,12 @@ describe("defineErrors - reserved keys", () => {
 
 	it("normal fields are unaffected", () => {
 		const Ok = defineErrors({
-			Good: ({ path, cause }: { path: string; cause: unknown }) => ({
+			Good: ({ path }: { path: string }) => ({
 				message: `failed at ${path}`,
 				path,
-				cause,
 			}),
 		});
-		const r = Ok.Good({ path: "/tmp", cause: new Error("x") });
+		const r = Ok.Good({ path: "/tmp" });
 		expect(r.error.path).toBe("/tmp");
 	});
 });

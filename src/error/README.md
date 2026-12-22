@@ -182,7 +182,7 @@ Only `name` is reserved — `defineErrors` stamps it automatically from the key.
 
 ## JSON Serializability
 
-Fields must be JSON-serializable values (`JsonObject`). This ensures errors can round-trip through `JSON.stringify`/`JSON.parse` perfectly:
+Fields must be JSON-serializable values (`JsonObject`), and `defineErrors` refuses to compile a variant with one that is not. This ensures errors can round-trip through `JSON.stringify`/`JSON.parse` perfectly:
 
 ```typescript
 const result = ApiError.Response({ status: 401, reason: 'Unauthorized' });
@@ -192,7 +192,9 @@ const parsed = JSON.parse(JSON.stringify(result.error));
 
 **Allowed:** strings, numbers, booleans, null, plain objects, arrays of the above.
 
-**Not allowed:** `Date` instances, `Error` instances, class instances, functions, `undefined` values, symbols.
+**Not allowed:** `Date` instances, `Error` instances, caught values typed `unknown`, class instances, functions, symbols.
+
+An optional field may be `undefined`: JSON leaves it out.
 
 ## Wrapping Caught Errors with `cause: unknown`
 

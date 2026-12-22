@@ -381,15 +381,22 @@ ParseError.Log({ file: 'app.ts', line: 42 });
 
 ### Fields Must Be JSON-Serializable
 
-Fields must be JSON-serializable primitives, arrays, or nested objects. This ensures errors survive any serialization boundary.
+Fields must be JSON-serializable primitives, arrays, or nested objects. This ensures errors survive any serialization boundary. `defineErrors` checks it: a variant with a field that is not JSON does not compile.
 
 ```typescript
-// Valid JSON-serializable fields
-FileError.Write({ path: '/etc/passwd' });
+const FileError = defineErrors({
+  // Every field is JSON
+  Write: ({ path }: { path: string }) => ({
+    message: `Write failed: ${path}`,
+    path,
+  }),
 
-// Not allowed: Date, functions, class instances are not JSON-serializable
-// FileError.Write({ createdAt: new Date(), handler: () => {} });  // Type error!
+  // Type error! A Date, a function, a class instance or a caught value is not JSON
+  // Stamp: ({ at }: { at: Date }) => ({ message: 'Stamp failed', at }),
+});
 ```
+
+An optional field is fine: when it is `undefined`, JSON leaves it out.
 
 ### Extracting the Error Type
 

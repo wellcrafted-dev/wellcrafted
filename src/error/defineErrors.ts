@@ -12,6 +12,10 @@ import type {
  * factory returns `Err<...>` directly — ready for `trySync`/`tryAsync` catch
  * handlers. The variant name is stamped as `name` on the error object.
  *
+ * Every field a factory returns must be JSON, so the error can be logged, sent
+ * or stored exactly as it is. A field that is not (a caught value, a `Date`, a
+ * function) is a compile error: put what it says in `message`.
+ *
  * @example
  * ```ts
  * const HttpError = defineErrors({
