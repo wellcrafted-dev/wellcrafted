@@ -286,7 +286,7 @@ Less common but there when you need them: `isOk` / `isErr` type guards, `unwrap`
 
 ## Teach your AI agent
 
-Install the [Wellcrafted skills](./skills) for errors, Results, queries, branded types and architectural patterns with [the skills CLI](https://www.npmjs.com/package/skills).
+Install the [Wellcrafted skills](./skills) for errors, Results, queries, branded types and services that return Results with [the skills CLI](https://www.npmjs.com/package/skills).
 
 ```bash
 npx skills add wellcrafted-dev/wellcrafted --skill define-errors result-types wellcrafted-query branded-types patterns

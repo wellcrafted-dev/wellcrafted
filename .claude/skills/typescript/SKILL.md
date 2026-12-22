@@ -61,27 +61,13 @@ description: TypeScript code style, type co-location, naming conventions (includ
   ```
 
 - When moving components to new locations, always update relative imports to absolute imports (e.g., change `import Component from '../Component.svelte'` to `import Component from '$lib/components/Component.svelte'`)
-- When functions are only used in the return statement of a factory/creator function, use object method shorthand syntax instead of defining them separately. For example, instead of:
-  ```typescript
-  function myFunction() {
-  	const helper = () => {
-  		/* ... */
-  	};
-  	return { helper };
-  }
-  ```
-  Use:
-  ```typescript
-  function myFunction() {
-  	return {
-  		helper() {
-  			/* ... */
-  		},
-  	};
-  }
-  ```
-- **Prefer factory functions over classes**: Use `function createX() { return { ... } }` instead of `class X { ... }`. Closures provide structural privacy—everything above the return statement is private by position, everything inside it is the public API. Classes mix `private`/`protected`/public members in arbitrary order, forcing you to scan every member and check its modifier. See `docs/articles/closures-are-better-privacy-than-keywords.md` for rationale.
 
+## Factories
+
+Capture shared dependencies and private state in the factory. Pass what
+changes per call to the method. Write public methods and their JSDoc
+directly on the returned object. Keep shared helpers in the closure so a
+method still works when passed on its own. See [createLogger](../../../src/logger/create-logger.ts).
 
 ## Switch Over If/Else for Value Comparison
 
