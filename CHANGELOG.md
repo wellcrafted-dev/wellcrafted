@@ -1,5 +1,29 @@
 # wellcrafted
 
+## 0.51.0
+
+### Minor Changes
+
+- b87f5e4: `defineErrors` now also refuses a field typed `any`, `object` or `{}`.
+
+  0.49.0 made a non-JSON field a compile error but let these three through, because their types say nothing about what the field holds. A field typed `any` could carry a caught value or a function straight past the check, at any depth.
+
+  **Breaking for types only:** give the field a real type. For parsed JSON, that is `JsonValue` from `wellcrafted/json`.
+
+  The check now looks six levels into a field and trusts anything deeper, so a type that contains itself, such as a tree, still compiles.
+
+- c2b80aa: `messageOf` reads `message` and nothing else.
+
+  It used to try six property names in turn: `message`, `error`, `description`, `title`, `reason`, `details`. That made the result hard to predict and dropped whatever sat beside the property it picked. A caught value without a string `message` is now shown whole, as JSON.
+
+  ```ts
+  messageOf({ error: "invalid_grant", error_description: "Token expired" });
+  // before: "invalid_grant"
+  // now:    '{"error":"invalid_grant","error_description":"Token expired"}'
+  ```
+
+  **Breaking:** a caught plain object that kept its text under `error`, `description`, `title`, `reason` or `details` now reads as JSON. An `Error`, a string, and any object with a string `message` read as before.
+
 ## 0.50.0
 
 ### Minor Changes
