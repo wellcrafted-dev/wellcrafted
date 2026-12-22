@@ -118,6 +118,21 @@ const bothNull = { data: null, error: null };
 
 This is useful for operations that succeed but intentionally return nothing, like a cache lookup that found nothing (success, but null data) versus a cache lookup that failed (error).
 
+### Inferring the data and error types
+
+Use `UnwrapOk` and `UnwrapErr` to get the payload types from a Result. They follow the same rule as a runtime check of `error`.
+
+```typescript
+import type { Result, UnwrapOk, UnwrapErr } from 'wellcrafted/result';
+
+type Lookup = Result<string | null, { name: 'Offline' }>;
+type Value = UnwrapOk<Lookup>;       // string | null
+type Failure = UnwrapErr<Lookup>;    // { name: 'Offline' }
+type Count = UnwrapOk<Result<number, never>>; // number
+```
+
+A successful lookup can return `null`. That value belongs to the data type. A count that always succeeds has no error branch to contribute a second value.
+
 ## Why Not Boolean Discriminators?
 
 You might wonder why we don't use a pattern like:
