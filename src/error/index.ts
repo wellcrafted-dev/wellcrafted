@@ -1,3 +1,3 @@
 export * from "./types.js";
 export { defineErrors } from "./defineErrors.js";
-export { extractErrorMessage, messageOf } from "./messageOf.js";
+export { messageOf } from "./messageOf.js";
