@@ -42,11 +42,11 @@ A single type, short variant names under a descriptive namespace, typed fields p
 Here is the same type with `defineErrors`:
 
 ```typescript
-import { defineErrors, extractErrorMessage, type InferErrors } from 'wellcrafted/error';
+import { defineErrors, messageOf, type InferErrors } from 'wellcrafted/error';
 
 const HttpError = defineErrors({
   Connection: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to connect: ${extractErrorMessage(cause)}`,
+    message: `Failed to connect: ${messageOf(cause)}`,
   }),
 
   Response: ({ status }: { status: number; bodyMessage?: string }) => ({
@@ -55,7 +55,7 @@ const HttpError = defineErrors({
   }),
 
   Parse: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to parse response body: ${extractErrorMessage(cause)}`,
+    message: `Failed to parse response body: ${messageOf(cause)}`,
   }),
 });
 
@@ -70,7 +70,7 @@ Read it next to the Rust version. The structure is nearly identical. `HttpError`
 |---|---|
 | `enum HttpError` | `const HttpError = defineErrors(...)` |
 | `Connection { cause: String }` | `Connection: ({ cause }: { cause: unknown }) => (...)` |
-| `#[error("Failed: {cause}")]` | `` message: `Failed: ${extractErrorMessage(cause)}` `` |
+| `#[error("Failed: {cause}")]` | `` message: `Failed: ${messageOf(cause)}` `` |
 | `HttpError::Connection { cause: "timeout".into() }` | `HttpError.Connection({ cause: error })` |
 | `match error { Connection { cause } => ... }` | `switch (error.name) { case 'Connection': ... }` |
 | `fn handle(err: HttpError)` | `function handle(err: HttpError)` |
@@ -127,11 +127,11 @@ Connection { cause: String },
 ```typescript
 // TypeScript: template literal runs at construction time
 Connection: ({ cause }: { cause: unknown }) => ({
-  message: `Failed to connect: ${extractErrorMessage(cause)}`,
+  message: `Failed to connect: ${messageOf(cause)}`,
 }),
 ```
 
-Both co-locate the message template with the variant definition. Both interpolate fields by name. The TypeScript version has one advantage Rust doesn't: `extractErrorMessage` can handle `unknown` caught errors at the definition site, so call sites never do string conversion. In Rust, `cause` must already be a `String`. In TypeScript, the constructor accepts the raw `unknown` and handles the conversion internally.
+Both co-locate the message template with the variant definition. Both interpolate fields by name. The TypeScript version has one advantage Rust doesn't: `messageOf` can handle `unknown` caught errors at the definition site, so call sites never do string conversion. In Rust, `cause` must already be a `String`. In TypeScript, the constructor accepts the raw `unknown` and handles the conversion internally.
 
 ### `Err<...>` Wrapping Instead of Direct Returns
 
@@ -250,11 +250,11 @@ This is a deliberate design choice. The error definition knows how to present it
 The same principle applies with `defineErrors`. The constructor function is where conversion logic lives, not the call site:
 
 ```typescript
-import { defineErrors, extractErrorMessage } from 'wellcrafted/error';
+import { defineErrors, messageOf } from 'wellcrafted/error';
 
 const AudioError = defineErrors({
   PlaySound: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to play sound: ${extractErrorMessage(cause)}`,
+    message: `Failed to play sound: ${messageOf(cause)}`,
   }),
 });
 
@@ -266,7 +266,7 @@ try {
 }
 ```
 
-The `extractErrorMessage` call lives inside the constructor, not at the call site. The variant knows how to turn an `unknown` cause into a human-readable message. The caller just passes `{ cause: error }` and moves on.
+The `messageOf` call lives inside the constructor, not at the call site. The variant knows how to turn an `unknown` cause into a human-readable message. The caller just passes `{ cause: error }` and moves on.
 
 The anti-pattern is doing the conversion at the call site:
 
@@ -275,11 +275,11 @@ The anti-pattern is doing the conversion at the call site:
 try {
   playSound(file);
 } catch (error) {
-  return AudioError.PlaySound({ reason: extractErrorMessage(error) });
+  return AudioError.PlaySound({ reason: messageOf(error) });
 }
 ```
 
-This scatters formatting logic across every `catch` block. If you later change how `PlaySound` presents its message, you have to find every call site. With `#[from]` in Rust, there is exactly one place where the conversion is defined. With `extractErrorMessage` inside the constructor, there is exactly one place in TypeScript too.
+This scatters formatting logic across every `catch` block. If you later change how `PlaySound` presents its message, you have to find every call site. With `#[from]` in Rust, there is exactly one place where the conversion is defined. With `messageOf` inside the constructor, there is exactly one place in TypeScript too.
 
 The rule: **the constructor owns the conversion**. Call sites pass raw inputs. The variant decides how to present them.
 
@@ -291,7 +291,7 @@ The pragmatic bet behind `defineErrors` is that TypeScript's type inference can 
 // TypeScript infers every variant's type from the config object
 const HttpError = defineErrors({
   Connection: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to connect: ${extractErrorMessage(cause)}`,
+    message: `Failed to connect: ${messageOf(cause)}`,
   }),
   Response: ({ status }: { status: number }) => ({
     message: `HTTP ${status}`,

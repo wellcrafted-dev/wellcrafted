@@ -42,13 +42,13 @@ Services follow a three-layer architecture: **Service** → **Query** → **UI**
 Every service defines domain-specific errors using `defineErrors` from wellcrafted. Errors are grouped into a namespace object where each key becomes a variant.
 
 ```typescript
-import { defineErrors, type InferError, type InferErrors, extractErrorMessage } from 'wellcrafted/error';
+import { defineErrors, type InferError, type InferErrors, messageOf } from 'wellcrafted/error';
 import { Err, Ok, type Result, tryAsync, trySync } from 'wellcrafted/result';
 
 // Namespace-style error definition — name describes the domain
 const CompletionError = defineErrors({
   ConnectionFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Connection failed: ${extractErrorMessage(cause)}`,
+    message: `Connection failed: ${messageOf(cause)}`,
   }),
   EmptyResponse: ({ providerLabel }: { providerLabel: string }) => ({
     message: `${providerLabel} API returned an empty response`,
@@ -93,7 +93,7 @@ return RecorderError.Busy();
 // Variant with derived fields — constructor extracts from raw input
 const HttpError = defineErrors({
   Response: ({ response, body }: { response: { status: number }; body: unknown }) => ({
-    message: `HTTP ${response.status}: ${extractErrorMessage(body)}`,
+    message: `HTTP ${response.status}: ${messageOf(body)}`,
     status: response.status,
     body,
   }),
@@ -120,15 +120,15 @@ RecorderError.Busy()
 // Multiple related errors in a single namespace
 const HttpError = defineErrors({
   Connection: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to connect to the server: ${extractErrorMessage(cause)}`,
+    message: `Failed to connect to the server: ${messageOf(cause)}`,
   }),
   Response: ({ response, body }: { response: { status: number }; body: unknown }) => ({
-    message: `HTTP ${response.status}: ${extractErrorMessage(body)}`,
+    message: `HTTP ${response.status}: ${messageOf(body)}`,
     status: response.status,
     body,
   }),
   Parse: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to parse response body: ${extractErrorMessage(cause)}`,
+    message: `Failed to parse response body: ${messageOf(cause)}`,
   }),
 });
 
@@ -208,11 +208,11 @@ If the string literal truly is a *field* and not a sub-discriminant — e.g., th
 // OK: 'operation' is metadata for logging, not a sub-discriminant
 const FsError = defineErrors({
   ReadFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
-    message: `Failed to read '${path}': ${extractErrorMessage(cause)}`,
+    message: `Failed to read '${path}': ${messageOf(cause)}`,
     path,
   }),
   WriteFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
-    message: `Failed to write '${path}': ${extractErrorMessage(cause)}`,
+    message: `Failed to write '${path}': ${messageOf(cause)}`,
     path,
   }),
 });
@@ -300,19 +300,19 @@ This applies to:
 ### Basic Service Structure
 
 ```typescript
-import { defineErrors, type InferErrors, extractErrorMessage } from 'wellcrafted/error';
+import { defineErrors, type InferErrors, messageOf } from 'wellcrafted/error';
 import { Err, Ok, type Result, tryAsync, trySync } from 'wellcrafted/result';
 
 // 1. Define domain-specific errors — variant names describe failure modes
 const AutostartError = defineErrors({
   CheckFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to check autostart: ${extractErrorMessage(cause)}`,
+    message: `Failed to check autostart: ${messageOf(cause)}`,
   }),
   EnableFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to enable autostart: ${extractErrorMessage(cause)}`,
+    message: `Failed to enable autostart: ${messageOf(cause)}`,
   }),
   DisableFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to disable autostart: ${extractErrorMessage(cause)}`,
+    message: `Failed to disable autostart: ${messageOf(cause)}`,
   }),
 });
 type AutostartError = InferErrors<typeof AutostartError>;
@@ -352,10 +352,10 @@ const RecorderError = defineErrors({
     message: 'A recording is already in progress. Please stop the current recording.',
   }),
   StreamAcquisition: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to acquire recording stream: ${extractErrorMessage(cause)}`,
+    message: `Failed to acquire recording stream: ${messageOf(cause)}`,
   }),
   InitFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to initialize recorder. ${extractErrorMessage(cause)}`,
+    message: `Failed to initialize recorder. ${messageOf(cause)}`,
   }),
 });
 type RecorderError = InferErrors<typeof RecorderError>;
@@ -507,7 +507,7 @@ export type TextService = {
 // services/isomorphic/text/desktop.ts
 const TextError = defineErrors({
   ClipboardWriteFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Clipboard write failed: ${extractErrorMessage(cause)}`,
+    message: `Clipboard write failed: ${messageOf(cause)}`,
   }),
 });
 
@@ -573,12 +573,12 @@ const RecorderError = defineErrors({
 
   // Wrapping an unknown cause with context
   MicrophoneUnavailable: ({ cause }: { cause: unknown }) => ({
-    message: `Unable to connect to the selected microphone: ${extractErrorMessage(cause)}`,
+    message: `Unable to connect to the selected microphone: ${messageOf(cause)}`,
   }),
 
   // User-actionable message with file context
   ConfigParseFailed: ({ filename, cause }: { filename: string; cause: unknown }) => ({
-    message: `Failed to parse configuration file. Please check that ${filename} contains valid JSON. ${extractErrorMessage(cause)}`,
+    message: `Failed to parse configuration file. Please check that ${filename} contains valid JSON. ${messageOf(cause)}`,
     filename,
   }),
 });
@@ -595,7 +595,7 @@ const RecorderError = defineErrors({
 7. **Derive types with InferError/InferErrors** - Not `ReturnType`
 8. **Variant names describe the failure mode** - Never use generic names like `Service`, `Error`, or `Failed`. The namespace provides domain context (`RecorderError`), so the variant must say *what went wrong* (`AlreadyRecording`, `InitFailed`, `StreamAcquisition`). `RecorderError.Service` is meaningless — `RecorderError.AlreadyRecording` tells you exactly what happened.
 9. **Split discriminated union inputs** - Each variant gets its own name and shape. If the constructor branches on its inputs (if/switch/ternary) to decide the message, each branch should be its own variant
-10. **Transform cause in the constructor, not the call site** - Accept `cause: unknown` and call `extractErrorMessage(cause)` inside the factory's message template. Call sites pass the raw error: `{ cause: error }`. This centralizes message extraction where the message is composed and keeps call sites clean.
+10. **Transform cause in the constructor, not the call site** - Accept `cause: unknown` and call `messageOf(cause)` inside the factory's message template. Call sites pass the raw error: `{ cause: error }`. This centralizes message extraction where the message is composed and keeps call sites clean.
 
 ## References
 

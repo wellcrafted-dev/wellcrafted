@@ -192,7 +192,7 @@ Services are factory functions that return objects with methods returning `Resul
 ### Complete example
 
 ```typescript
-import { defineErrors, extractErrorMessage, type InferErrors } from 'wellcrafted/error';
+import { defineErrors, messageOf, type InferErrors } from 'wellcrafted/error';
 import { Ok, Err, tryAsync, type Result } from 'wellcrafted/result';
 
 // 1. Define domain errors
@@ -202,11 +202,11 @@ const UserError = defineErrors({
     userId,
   }),
   CreateFailed: ({ email, cause }: { email: string; cause: unknown }) => ({
-    message: `Failed to create user ${email}: ${extractErrorMessage(cause)}`,
+    message: `Failed to create user ${email}: ${messageOf(cause)}`,
     email,
   }),
   FetchFailed: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to fetch users: ${extractErrorMessage(cause)}`,
+    message: `Failed to fetch users: ${messageOf(cause)}`,
   }),
 });
 type UserError = InferErrors<typeof UserError>;
@@ -258,13 +258,13 @@ export const services = {
 
 ## Error Composition Across Layers
 
-Each layer defines its own error vocabulary. Inner errors become `cause` fields in higher-level errors. `extractErrorMessage` formats them inside the factory.
+Each layer defines its own error vocabulary. Inner errors become `cause` fields in higher-level errors. `messageOf` formats them inside the factory.
 
 ```typescript
 // Layer 1: HTTP client errors
 const HttpError = defineErrors({
   Connection: ({ url, cause }: { url: string; cause: unknown }) => ({
-    message: `Failed to connect to ${url}: ${extractErrorMessage(cause)}`,
+    message: `Failed to connect to ${url}: ${messageOf(cause)}`,
     url,
   }),
   Response: ({ url, status }: { url: string; status: number }) => ({
@@ -281,7 +281,7 @@ const UserError = defineErrors({
     userId,
   }),
   FetchFailed: ({ userId, cause }: { userId: string; cause: unknown }) => ({
-    message: `Failed to fetch user ${userId}: ${extractErrorMessage(cause)}`,
+    message: `Failed to fetch user ${userId}: ${messageOf(cause)}`,
     userId,
   }),
 });

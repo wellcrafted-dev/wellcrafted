@@ -17,7 +17,7 @@ err.message; // 'Expected a string'
 // WellCrafted's defineErrors:
 const HttpError = defineErrors({
   Connection: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to connect: ${extractErrorMessage(cause)}`,
+    message: `Failed to connect: ${messageOf(cause)}`,
   }),
 });
 
@@ -77,7 +77,7 @@ Connection { cause: String },
 ```typescript
 // TypeScript: runtime template literal, same result, different mechanism
 Connection: ({ cause }: { cause: unknown }) => ({
-  message: `Failed to connect: ${extractErrorMessage(cause)}`,
+  message: `Failed to connect: ${messageOf(cause)}`,
 }),
 ```
 
@@ -109,7 +109,7 @@ JavaScript errors cross boundaries that Rust errors never touch. A Rust error li
 
 This is a valid JSON object, a valid wellcrafted error, and a valid thing to log, send over HTTP, store in a database, or display in a UI. No special serialization logic, no custom `toJSON` methods, no lossy transforms. The error is the JSON.
 
-That works because every field is a plain `JsonValue`: a string, number, boolean, or nested object or array. `defineErrors` checks this where you define the variant: a `Date`, a function or a class instance as a field does not compile, so reach for a string or number instead. A caught value is the common case: an `Error` serializes to `{}`, so read its text into the message with `extractErrorMessage` and leave it out of the fields.
+That works because every field is a plain `JsonValue`: a string, number, boolean, or nested object or array. `defineErrors` checks this where you define the variant: a `Date`, a function or a class instance as a field does not compile, so reach for a string or number instead. A caught value is the common case: an `Error` serializes to `{}`, so read its text into the message with `messageOf` and leave it out of the fields.
 
 ```typescript
 const FileError = defineErrors({

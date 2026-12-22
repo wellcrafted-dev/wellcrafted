@@ -8,7 +8,7 @@ const MESSAGE_PROPS = [
 ] as const;
 
 /**
- * Extracts a readable error message from an unknown error value
+ * The message of a caught value, whatever it turns out to be.
  *
  * Never throws: callers use it inside `catch` blocks, so a hostile value
  * (a throwing getter, a revoked Proxy, a cyclic array) falls back to
@@ -18,7 +18,7 @@ const MESSAGE_PROPS = [
  * @param error - The unknown error to extract a message from
  * @returns A string representation of the error
  */
-export function extractErrorMessage(error: unknown): string {
+export function messageOf(error: unknown): string {
 	// Primitives: String() never throws for these, symbols included
 	if (typeof error !== "object" && typeof error !== "function") {
 		return String(error);
@@ -55,3 +55,9 @@ function attempt(read: () => string | undefined): string | undefined {
 		return undefined;
 	}
 }
+
+/**
+ * @deprecated Renamed to {@link messageOf}. This name will be removed in a
+ * later release.
+ */
+export const extractErrorMessage = messageOf;

@@ -154,12 +154,12 @@ RecordingError.RecorderBusy();
 
 ### Tier 2: Error From a Caught Value
 
-For errors made from a caught value. Accept `cause: unknown`, read it into the message with `extractErrorMessage` inside the template, and leave it out of the fields:
+For errors made from a caught value. Accept `cause: unknown`, read it into the message with `messageOf` inside the template, and leave it out of the fields:
 
 ```typescript
 const AudioError = defineErrors({
   PlaySound: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to play sound: ${extractErrorMessage(cause)}`,
+    message: `Failed to play sound: ${messageOf(cause)}`,
   }),
 });
 
@@ -193,20 +193,20 @@ HttpError.Response({ status: 500, reason: 'Internal server error' });
 // → Err({ name: 'Response', message: 'HTTP 500: Internal server error', status: 500, reason: 'Internal server error' })
 ```
 
-## Wrapping Caught Errors with extractErrorMessage
+## Wrapping Caught Errors with messageOf
 
 When a `catch` block hands you `unknown`, the constructor should own the conversion, not the call site.
 
 ### Preferred: Transform Inside the Constructor
 
-Accept `cause: unknown` and call `extractErrorMessage(cause)` in the message template:
+Accept `cause: unknown` and call `messageOf(cause)` in the message template:
 
 ```typescript
-import { defineErrors, extractErrorMessage } from 'wellcrafted/error';
+import { defineErrors, messageOf } from 'wellcrafted/error';
 
 const AudioError = defineErrors({
   PlaySound: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to play sound: ${extractErrorMessage(cause)}`,
+    message: `Failed to play sound: ${messageOf(cause)}`,
   }),
 });
 
@@ -230,11 +230,11 @@ The resulting error is plain JSON. The message holds what the caught value said,
 ### Anti-Pattern: Transform at the Call Site
 
 ```typescript
-// Don't do this; every call site must remember to call extractErrorMessage
+// Don't do this; every call site must remember to call messageOf
 try {
   await audioContext.play(soundFile);
 } catch (error) {
-  return AudioError.PlaySound({ reason: extractErrorMessage(error) });
+  return AudioError.PlaySound({ reason: messageOf(error) });
 }
 ```
 
@@ -434,7 +434,7 @@ const AppError = defineErrors({
 
   // Tier 2: From a caught value
   Parse: ({ cause }: { cause: unknown }) => ({
-    message: `Parse failed: ${extractErrorMessage(cause)}`,
+    message: `Parse failed: ${messageOf(cause)}`,
   }),
 
   // Tier 3: Structured data
@@ -588,7 +588,7 @@ const NetworkError = defineErrors({
 });
 ```
 
-Freeform `string` fields for metadata are fine; the anti-pattern is specifically **string literal unions** that consumers would switch on. For wrapping caught errors, prefer `cause: unknown` with `extractErrorMessage(cause)` inside the message template.
+Freeform `string` fields for metadata are fine; the anti-pattern is specifically **string literal unions** that consumers would switch on. For wrapping caught errors, prefer `cause: unknown` with `messageOf(cause)` inside the message template.
 
 ### 3b. Avoid Conditional Logic on Factory Inputs
 

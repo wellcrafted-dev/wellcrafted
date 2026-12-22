@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { extractErrorMessage } from "./extractErrorMessage.js";
+import { extractErrorMessage, messageOf } from "./messageOf.js";
 
-describe("extractErrorMessage - ordinary inputs", () => {
+describe("messageOf - ordinary inputs", () => {
 	it.each([
 		[new Error("boom"), "boom"],
 		[new TypeError("bad type"), "bad type"],
@@ -24,19 +24,19 @@ describe("extractErrorMessage - ordinary inputs", () => {
 		[Object.create(null), "{}"],
 		[() => 1, "() => 1"],
 	])("%p -> %p", (input, expected) => {
-		expect(extractErrorMessage(input)).toBe(expected);
+		expect(messageOf(input)).toBe(expected);
 	});
 });
 
-describe("extractErrorMessage - never throws", () => {
+describe("messageOf - never throws", () => {
 	it("stringifies a cyclic array with String()", () => {
 		const cyclic: unknown[] = [1];
 		cyclic.push(cyclic);
-		expect(extractErrorMessage(cyclic)).toBe("1,");
+		expect(messageOf(cyclic)).toBe("1,");
 	});
 
 	it("stringifies an array holding a BigInt with String()", () => {
-		expect(extractErrorMessage([1n, 2])).toBe("1,2");
+		expect(messageOf([1n, 2])).toBe("1,2");
 	});
 
 	it("falls back to String() when a getter throws", () => {
@@ -46,7 +46,7 @@ describe("extractErrorMessage - never throws", () => {
 			},
 			code: 7,
 		};
-		expect(extractErrorMessage(error)).toBe("[object Object]");
+		expect(messageOf(error)).toBe("[object Object]");
 	});
 
 	it("survives a Proxy whose has and get traps throw", () => {
@@ -61,7 +61,7 @@ describe("extractErrorMessage - never throws", () => {
 				},
 			},
 		);
-		expect(extractErrorMessage(hostile)).toBe("[unprintable error]");
+		expect(messageOf(hostile)).toBe("[unprintable error]");
 	});
 
 	it("falls back to JSON when toString throws", () => {
@@ -71,7 +71,7 @@ describe("extractErrorMessage - never throws", () => {
 				throw new Error("toString exploded");
 			},
 		};
-		expect(extractErrorMessage(error)).toBe('{"code":1}');
+		expect(messageOf(error)).toBe('{"code":1}');
 	});
 
 	it("returns a fixed string when every step throws", () => {
@@ -81,24 +81,30 @@ describe("extractErrorMessage - never throws", () => {
 			},
 		};
 		error.self = error;
-		expect(extractErrorMessage(error)).toBe("[unprintable error]");
+		expect(messageOf(error)).toBe("[unprintable error]");
 	});
 
 	it("handles a cyclic object with no prototype", () => {
 		const error = Object.create(null) as Record<string, unknown>;
 		error.self = error;
-		expect(extractErrorMessage(error)).toBe("[unprintable error]");
+		expect(messageOf(error)).toBe("[unprintable error]");
 	});
 
 	it("handles a revoked Proxy", () => {
 		const { proxy, revoke } = Proxy.revocable({ message: "gone" }, {});
 		revoke();
-		expect(extractErrorMessage(proxy)).toBe("[unprintable error]");
+		expect(messageOf(proxy)).toBe("[unprintable error]");
 	});
 
 	it("handles an Error whose message is not a string", () => {
 		const error = new Error("original");
 		(error as { message: unknown }).message = 42;
-		expect(extractErrorMessage(error)).toBe("Error: 42");
+		expect(messageOf(error)).toBe("Error: 42");
+	});
+});
+
+describe("extractErrorMessage", () => {
+	it("is the old name for messageOf, kept until it is removed", () => {
+		expect(extractErrorMessage).toBe(messageOf);
 	});
 });

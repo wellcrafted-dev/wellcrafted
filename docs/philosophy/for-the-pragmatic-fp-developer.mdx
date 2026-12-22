@@ -43,7 +43,7 @@ const UserError = defineErrors({
     email,
   }),
   CreateFailed: ({ email, cause }: { email: string; cause: unknown }) => ({
-    message: `Failed to create user ${email}: ${extractErrorMessage(cause)}`,
+    message: `Failed to create user ${email}: ${messageOf(cause)}`,
     email,
   }),
 });

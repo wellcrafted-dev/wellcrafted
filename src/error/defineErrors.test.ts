@@ -1,6 +1,6 @@
 import { describe, it, expect, expectTypeOf } from "bun:test";
 import { defineErrors } from "./defineErrors.js";
-import { extractErrorMessage } from "./extractErrorMessage.js";
+import { messageOf } from "./messageOf.js";
 import type { AnyTaggedError, InferError, InferErrors } from "./types.js";
 import type { JsonObject } from "../json.js";
 
@@ -241,7 +241,7 @@ describe("defineErrors - mixed function shapes", () => {
 			operation: "check" | "enable" | "disable";
 			cause: unknown;
 		}) => ({
-			message: `Failed to ${operation}: ${extractErrorMessage(cause)}`,
+			message: `Failed to ${operation}: ${messageOf(cause)}`,
 			operation,
 		}),
 
@@ -308,7 +308,7 @@ describe("defineErrors - mixed function shapes", () => {
 describe("defineErrors - type extraction", () => {
 	const HttpError = defineErrors({
 		Connection: ({ cause }: { cause: unknown }) => ({
-			message: `Failed to connect: ${extractErrorMessage(cause)}`,
+			message: `Failed to connect: ${messageOf(cause)}`,
 		}),
 		Response: ({
 			status,
@@ -324,7 +324,7 @@ describe("defineErrors - type extraction", () => {
 			bodyMessage,
 		}),
 		Parse: ({ cause }: { cause: unknown }) => ({
-			message: `Failed to parse response body: ${extractErrorMessage(cause)}`,
+			message: `Failed to parse response body: ${messageOf(cause)}`,
 		}),
 	});
 
@@ -624,7 +624,7 @@ describe("defineErrors - the console log test", () => {
 				operation: string;
 				cause: unknown;
 			}) => ({
-				message: `Failed to ${operation}: ${extractErrorMessage(cause)}`,
+				message: `Failed to ${operation}: ${messageOf(cause)}`,
 				operation,
 			}),
 		});

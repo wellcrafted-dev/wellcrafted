@@ -97,12 +97,12 @@ RecorderError.Busy();
 
 ### Tier 2: From a Caught Value — `cause` is read, not stored
 
-Use when the error comes from a caught value. Accept `cause: unknown` and call `extractErrorMessage` inside the message template — not at the call site.
+Use when the error comes from a caught value. Accept `cause: unknown` and call `messageOf` inside the message template — not at the call site.
 
 ```typescript
 const SoundError = defineErrors({
   Play: ({ cause }: { cause: unknown }) => ({
-    message: `Failed to play sound: ${extractErrorMessage(cause)}`,
+    message: `Failed to play sound: ${messageOf(cause)}`,
   }),
 });
 
@@ -152,7 +152,7 @@ const AppError = defineErrors({
 
   // Tier 2: From a caught value
   Upload: ({ cause }: { cause: unknown }) => ({
-    message: `Upload failed: ${extractErrorMessage(cause)}`,
+    message: `Upload failed: ${messageOf(cause)}`,
   }),
 
   // Tier 0: Call-site message with fields
@@ -203,7 +203,7 @@ When an error type needs to wrap a caught error, accept `cause: unknown` and ext
 ```typescript
 const DbError = defineErrors({
   Backend: ({ backend, cause }: { backend: string; cause: unknown }) => ({
-    message: `${backend} failed: ${extractErrorMessage(cause)}`,
+    message: `${backend} failed: ${messageOf(cause)}`,
     backend,
   }),
 });
@@ -298,7 +298,7 @@ function handleErrors(error: AppError) {
 ## Quick Reference
 
 ```typescript
-import { defineErrors, type InferError, type InferErrors, type AnyTaggedError, extractErrorMessage } from 'wellcrafted/error';
+import { defineErrors, type InferError, type InferErrors, type AnyTaggedError, messageOf } from 'wellcrafted/error';
 
 const AppError = defineErrors({
   // Call-site message

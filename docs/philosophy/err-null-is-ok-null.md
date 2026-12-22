@@ -146,7 +146,7 @@ And the deeper rule, which the tagged-errors idiom expresses automatically:
 // The pattern
 const Errors = defineErrors({
   Unexpected: ({ cause }: { cause: unknown }) => ({
-    message: extractErrorMessage(cause),
+    message: messageOf(cause),
   }),
 });
 

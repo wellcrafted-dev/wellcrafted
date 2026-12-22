@@ -544,7 +544,7 @@ You don't need to rewrite your entire codebase. Use `tryAsync` with `defineError
 ```typescript
 const UserError = defineErrors({
   Fetch: ({ userId, cause }: { userId: string; cause: unknown }) => ({
-    message: `Failed to fetch user ${userId}: ${extractErrorMessage(cause)}`,
+    message: `Failed to fetch user ${userId}: ${messageOf(cause)}`,
     userId,
   }),
 });
@@ -557,7 +557,7 @@ async function getUser(id: string) {
 }
 ```
 
-This lets you adopt Result types incrementally: new code uses Results directly, legacy code gets wrapped at the boundary. The factory owns the message template and the `extractErrorMessage` call, so call sites stay clean.
+This lets you adopt Result types incrementally: new code uses Results directly, legacy code gets wrapped at the boundary. The factory owns the message template and the `messageOf` call, so call sites stay clean.
 
 ### Framework Integration
 

@@ -1,4 +1,4 @@
-import { extractErrorMessage } from "./error/index.js";
+import { messageOf } from "./error/index.js";
 import { isErr, isOk, type Result } from "./result/index.js";
 
 /**
@@ -31,9 +31,7 @@ import { isErr, isOk, type Result } from "./result/index.js";
  */
 export function expectOk<T>(result: Result<T, unknown>): T {
 	if (!isOk(result)) {
-		throw new Error(
-			`Expected Ok, but got Err: ${extractErrorMessage(result.error)}`,
-		);
+		throw new Error(`Expected Ok, but got Err: ${messageOf(result.error)}`);
 	}
 	return result.data;
 }

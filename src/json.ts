@@ -1,8 +1,4 @@
-import {
-	defineErrors,
-	extractErrorMessage,
-	type InferError,
-} from "./error/index.js";
+import { defineErrors, messageOf, type InferError } from "./error/index.js";
 import { type Result, trySync } from "./result/index.js";
 
 /**
@@ -41,7 +37,7 @@ export type JsonObject = Record<string, JsonValue>;
  */
 export const { JsonParseError } = defineErrors({
 	JsonParseError: ({ cause }: { cause: unknown }) => ({
-		message: `Failed to parse JSON: ${extractErrorMessage(cause)}`,
+		message: `Failed to parse JSON: ${messageOf(cause)}`,
 	}),
 });
 
