@@ -76,7 +76,6 @@ if (isOk(result)) {
 const { ValidationError } = defineErrors({
   ValidationError: ({ cause }: { cause: unknown }) => ({
     message: `JSON parsing failed: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 

@@ -42,7 +42,6 @@ export type JsonObject = Record<string, JsonValue>;
 export const { JsonParseError } = defineErrors({
 	JsonParseError: ({ cause }: { cause: unknown }) => ({
 		message: `Failed to parse JSON: ${extractErrorMessage(cause)}`,
-		cause,
 	}),
 });
 
@@ -50,7 +49,8 @@ export const { JsonParseError } = defineErrors({
  * The error {@link parseJson} produces when its input is not valid JSON.
  *
  * JSON parsing has exactly one failure mode (the engine throws a `SyntaxError`),
- * so this is a single variant. A valid-JSON-but-wrong-shape value is not a
+ * so this is a single variant. The `SyntaxError` is read into `message` and not
+ * stored, so the error is itself JSON. A valid-JSON-but-wrong-shape value is not a
  * parse failure: validate the returned {@link JsonValue} against a schema for
  * that case.
  */

@@ -120,7 +120,6 @@ const UserError = defineErrors({
   CreateFailed: ({ email, cause }: { email: string; cause: unknown }) => ({
     message: `Failed to create user ${email}: ${extractErrorMessage(cause)}`,
     email,
-    cause,
   }),
 });
 type UserError = InferErrors<typeof UserError>;
@@ -153,7 +152,7 @@ if (error) {
       showToast(`${error.email} already has an account`);
       break;
     case "CreateFailed":
-      // TypeScript knows: error.email and error.cause exist
+      // TypeScript knows: error.email exists
       logError(error);
       break;
   }

@@ -47,7 +47,6 @@ import { defineErrors, extractErrorMessage, type InferErrors } from 'wellcrafted
 const HttpError = defineErrors({
   Connection: ({ cause }: { cause: unknown }) => ({
     message: `Failed to connect: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 
   Response: ({ status }: { status: number; bodyMessage?: string }) => ({
@@ -57,7 +56,6 @@ const HttpError = defineErrors({
 
   Parse: ({ cause }: { cause: unknown }) => ({
     message: `Failed to parse response body: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 
@@ -97,9 +95,9 @@ match error {
 
 ```typescript TypeScript
 switch (error.name) {
-  case 'Connection': console.log(`Connection failed: ${error.cause}`); break;
+  case 'Connection': console.log(error.message); break;
   case 'Response':   console.log(`HTTP ${error.status}`); break;
-  case 'Parse':      console.log(`Parse failed: ${error.cause}`); break;
+  case 'Parse':      console.log(error.message); break;
 }
 ```
 </CodeGroup>
@@ -130,7 +128,6 @@ Connection { cause: String },
 // TypeScript: template literal runs at construction time
 Connection: ({ cause }: { cause: unknown }) => ({
   message: `Failed to connect: ${extractErrorMessage(cause)}`,
-  cause,
 }),
 ```
 
@@ -258,7 +255,6 @@ import { defineErrors, extractErrorMessage } from 'wellcrafted/error';
 const AudioError = defineErrors({
   PlaySound: ({ cause }: { cause: unknown }) => ({
     message: `Failed to play sound: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 
@@ -296,7 +292,6 @@ The pragmatic bet behind `defineErrors` is that TypeScript's type inference can 
 const HttpError = defineErrors({
   Connection: ({ cause }: { cause: unknown }) => ({
     message: `Failed to connect: ${extractErrorMessage(cause)}`,
-    cause,
   }),
   Response: ({ status }: { status: number }) => ({
     message: `HTTP ${status}`,

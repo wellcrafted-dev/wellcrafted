@@ -18,7 +18,6 @@ err.message; // 'Expected a string'
 const HttpError = defineErrors({
   Connection: ({ cause }: { cause: unknown }) => ({
     message: `Failed to connect: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 
@@ -79,7 +78,6 @@ Connection { cause: String },
 // TypeScript: runtime template literal, same result, different mechanism
 Connection: ({ cause }: { cause: unknown }) => ({
   message: `Failed to connect: ${extractErrorMessage(cause)}`,
-  cause,
 }),
 ```
 
@@ -111,7 +109,7 @@ JavaScript errors cross boundaries that Rust errors never touch. A Rust error li
 
 This is a valid JSON object, a valid wellcrafted error, and a valid thing to log, send over HTTP, store in a database, or display in a UI. No special serialization logic, no custom `toJSON` methods, no lossy transforms. The error is the JSON.
 
-That works as long as you keep every field a plain `JsonValue`: a string, number, boolean, or nested object or array. This is a convention the library leans on, not a constraint it enforces at the type level (the only required field is `message: string`). Nothing stops you from putting a `Date` or a class instance on an error, but it will not round-trip cleanly, so reach for a string or number instead.
+That works as long as you keep every field a plain `JsonValue`: a string, number, boolean, or nested object or array. This is a convention the library leans on, not a constraint it enforces at the type level (the only required field is `message: string`). Nothing stops you from putting a `Date` or a class instance on an error, but it will not round-trip cleanly, so reach for a string or number instead. A caught value is the common case: an `Error` serializes to `{}`, so read its text into the message with `extractErrorMessage` and leave it out of the fields.
 
 ```typescript
 const FileError = defineErrors({
@@ -126,7 +124,7 @@ const FileError = defineErrors({
 // Write: ({ path, timestamp }: { path: string; timestamp: Date }) => ...
 ```
 
-Error chains serialize too. When `cause` is another wellcrafted error, `JSON.stringify` produces a nested structure that preserves the full chain. No stack trace parsing, no custom serializers. This only works because the errors are plain objects, which brings us to the other half of the design.
+This only works because the errors are plain objects, which brings us to the other half of the design.
 
 ## Plain Objects Over Classes Is a JavaScript Decision
 
@@ -155,7 +153,7 @@ wellcrafted errors don't have this problem because there's no prototype to lose.
 
 ## The Shape Is the Contract
 
-wellcrafted errors make a simple bet: the shape of the object is the contract, not its class identity. If an object has `{ name: 'Connection', message: string, cause: unknown }`, it's a `Connection` error. You don't need `instanceof` to check. You don't need the original class definition in scope. You just read the `name` field.
+wellcrafted errors make a simple bet: the shape of the object is the contract, not its class identity. If an object has `{ name: 'Connection', message: string, retryAfterMs: number }`, it's a `Connection` error. You don't need `instanceof` to check. You don't need the original class definition in scope. You just read the `name` field.
 
 This is how discriminated unions work in TypeScript, and it's how data-oriented programming works in general. Identity lives in the data, not in the prototype chain.
 
@@ -163,8 +161,8 @@ This is how discriminated unions work in TypeScript, and it's how data-oriented 
 // The shape IS the type: TypeScript narrows on name, not instanceof
 function handle(error: HttpError) {
   if (error.name === 'Connection') {
-    // TypeScript knows: error has cause field
-    retry(error.cause);
+    // TypeScript knows: error has retryAfterMs
+    retryAfter(error.retryAfterMs);
   }
 }
 ```

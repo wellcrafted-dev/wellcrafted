@@ -17,7 +17,6 @@ import type {
  * const HttpError = defineErrors({
  *   Connection: ({ cause }: { cause: unknown }) => ({
  *     message: `Failed to connect: ${extractErrorMessage(cause)}`,
- *     cause,
  *   }),
  *   Response: ({ status }: { status: number; bodyMessage?: string }) => ({
  *     message: `HTTP ${status}`,
@@ -25,7 +24,6 @@ import type {
  *   }),
  *   Parse: ({ cause }: { cause: unknown }) => ({
  *     message: `Failed to parse response body: ${extractErrorMessage(cause)}`,
- *     cause,
  *   }),
  * });
  *

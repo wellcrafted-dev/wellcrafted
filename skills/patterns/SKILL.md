@@ -204,11 +204,9 @@ const UserError = defineErrors({
   CreateFailed: ({ email, cause }: { email: string; cause: unknown }) => ({
     message: `Failed to create user ${email}: ${extractErrorMessage(cause)}`,
     email,
-    cause,
   }),
   FetchFailed: ({ cause }: { cause: unknown }) => ({
     message: `Failed to fetch users: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 type UserError = InferErrors<typeof UserError>;
@@ -268,7 +266,6 @@ const HttpError = defineErrors({
   Connection: ({ url, cause }: { url: string; cause: unknown }) => ({
     message: `Failed to connect to ${url}: ${extractErrorMessage(cause)}`,
     url,
-    cause,
   }),
   Response: ({ url, status }: { url: string; status: number }) => ({
     message: `${url} returned HTTP ${status}`,
@@ -277,7 +274,7 @@ const HttpError = defineErrors({
   }),
 });
 
-// Layer 2: domain service wraps HTTP errors via cause
+// Layer 2: the domain service names its own failures
 const UserError = defineErrors({
   NotFound: ({ userId }: { userId: string }) => ({
     message: `User ${userId} not found`,
@@ -286,17 +283,15 @@ const UserError = defineErrors({
   FetchFailed: ({ userId, cause }: { userId: string; cause: unknown }) => ({
     message: `Failed to fetch user ${userId}: ${extractErrorMessage(cause)}`,
     userId,
-    cause,
   }),
 });
 type UserError = InferErrors<typeof UserError>;
 
-// The HTTP error becomes cause in the domain error
+// The caught fetch error goes in as cause; its message is read, the value is not stored
 async function getUser(userId: string): Promise<Result<User, UserError>> {
   const { data: response, error } = await tryAsync({
     try: () => fetch(`/api/users/${userId}`),
     catch: (cause) => UserError.FetchFailed({ userId, cause }),
-    //                 raw fetch error ^^^^ becomes cause
   });
   // error is the raw tagged error here: wrap it before returning
   if (error) return Err(error);
@@ -310,7 +305,7 @@ async function getUser(userId: string): Promise<Result<User, UserError>> {
 }
 ```
 
-The full error chain is JSON-serializable at every level. Log it, send it over the wire, display it in a toast.
+Every error here is plain JSON. Log it, send it over the wire, display it in a toast.
 
 See also: `define-errors` skill for error variant definitions. `result-types` skill for trySync/tryAsync patterns.
 

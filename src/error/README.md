@@ -95,20 +95,19 @@ RecorderError.Busy();
 // → Err<{ name: 'Busy', message: 'A recording is already in progress' }>
 ```
 
-### Tier 2: Cause-Wrapping — `cause` carries the raw caught error
+### Tier 2: From a Caught Value — `cause` is read, not stored
 
-Use when wrapping a caught error. Accept `cause: unknown` and call `extractErrorMessage` inside the message template — not at the call site.
+Use when the error comes from a caught value. Accept `cause: unknown` and call `extractErrorMessage` inside the message template — not at the call site.
 
 ```typescript
 const SoundError = defineErrors({
   Play: ({ cause }: { cause: unknown }) => ({
     message: `Failed to play sound: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 
 SoundError.Play({ cause: error });
-// → Err<{ name: 'Play', message: 'Failed to play sound: device busy', cause: <original error> }>
+// → Err<{ name: 'Play', message: 'Failed to play sound: device busy' }>
 ```
 
 ### Tier 3: Structured Data — domain-specific fields
@@ -151,10 +150,9 @@ const AppError = defineErrors({
     model,
   }),
 
-  // Tier 2: Cause-wrapping
+  // Tier 2: From a caught value
   Upload: ({ cause }: { cause: unknown }) => ({
     message: `Upload failed: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 
   // Tier 0: Call-site message with fields
@@ -205,7 +203,6 @@ const DbError = defineErrors({
   Backend: ({ backend, cause }: { backend: string; cause: unknown }) => ({
     message: `${backend} failed: ${extractErrorMessage(cause)}`,
     backend,
-    cause,
   }),
 });
 
@@ -222,7 +219,7 @@ try {
 }
 ```
 
-The constructor owns the message template, so it should also own the cause-to-string transformation. This keeps call sites minimal and preserves the raw `cause` for programmatic access.
+The constructor owns the message template, so it should also own the cause-to-string transformation. This keeps call sites minimal. The caught value is not stored: it is not JSON, and the message already holds what it said.
 
 ## Avoid String Literal Unions in Variant Inputs
 

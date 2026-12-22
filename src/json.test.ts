@@ -44,8 +44,9 @@ describe("parseJson", () => {
 		expect(expectErr(parseJson("")).name).toBe("JsonParseError");
 	});
 
-	it("preserves the underlying SyntaxError as cause", () => {
-		expect(expectErr(parseJson("{")).cause).toBeInstanceOf(SyntaxError);
+	it("returns an error that is itself JSON", () => {
+		const error = expectErr(parseJson("{"));
+		expect(JSON.parse(JSON.stringify(error))).toEqual(error);
 	});
 
 	// =============================================================================

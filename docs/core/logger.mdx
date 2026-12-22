@@ -61,7 +61,6 @@ const UploadError = defineErrors({
   Failed: ({ fileName, cause }: { fileName: string; cause: unknown }) => ({
     message: `Upload of ${fileName} failed: ${extractErrorMessage(cause)}`,
     fileName,
-    cause,
   }),
 });
 

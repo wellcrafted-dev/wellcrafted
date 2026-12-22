@@ -23,7 +23,7 @@ import {
 
 1. All variants for a domain live in **one `defineErrors` call** — never spread them across multiple calls
 2. The factory function **returns `{ message, ...fields }`** — that is the entire API; no `.withMessage()`, `.withContext()`, or `.withCause()` chains
-3. **`cause: unknown`** is just a field like any other — accept it in the input and forward it in the return object
+3. **`cause: unknown`** is an input, not a field: accept it, read it into the message, and leave it out of the return object. Every field is JSON, and a caught value is not. Another wellcrafted error is, so it can be a field
 4. **Call `extractErrorMessage(cause)` inside the factory**, never at the call site
 5. Each call like `MyError.Variant({ ... })` **returns `Err(...)` automatically** — no separate `FooErr` pair
 6. **Shadow the const with a same-name type** using `InferErrors` — `const FooError` / `type FooError`
@@ -74,11 +74,9 @@ import { extractErrorMessage } from 'wellcrafted/error';
 export const FfmpegError = defineErrors({
   CompressFailed: ({ cause }: { cause: unknown }) => ({
     message: `Failed to compress audio: ${extractErrorMessage(cause)}`,
-    cause,
   }),
   VerifyFailed: ({ cause }: { cause: unknown }) => ({
     message: `Failed to verify temp file: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 export type FfmpegError = InferErrors<typeof FfmpegError>;
@@ -93,7 +91,6 @@ catch: (error) => FfmpegError.CompressFailed({ cause: error }),
 export const DeviceStreamError = defineErrors({
   PermissionDenied: ({ cause }: { cause: unknown }) => ({
     message: `Microphone permission denied. ${extractErrorMessage(cause)}`,
-    cause,
   }),
   DeviceConnectionFailed: ({
     deviceId,
@@ -104,7 +101,6 @@ export const DeviceStreamError = defineErrors({
   }) => ({
     message: `Unable to connect to device '${deviceId}'. ${extractErrorMessage(cause)}`,
     deviceId,
-    cause,
   }),
   NoDevicesFound: () => ({
     message: "No microphones found. Check your connections and try again.",
@@ -124,17 +120,14 @@ export const FsError = defineErrors({
   ReadFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
     message: `Failed to read '${path}': ${extractErrorMessage(cause)}`,
     path,
-    cause,
   }),
   WriteFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
     message: `Failed to write '${path}': ${extractErrorMessage(cause)}`,
     path,
-    cause,
   }),
   DeleteFailed: ({ path, cause }: { path: string; cause: unknown }) => ({
     message: `Failed to delete '${path}': ${extractErrorMessage(cause)}`,
     path,
-    cause,
   }),
 });
 export type FsError = InferErrors<typeof FsError>;
@@ -196,7 +189,6 @@ const RecorderError = defineErrors({
   AlreadyRecording: () => ({ message: 'A recording is already in progress' }),
   PermissionDenied: ({ cause }: { cause: unknown }) => ({
     message: `Microphone permission denied. ${extractErrorMessage(cause)}`,
-    cause,
   }),
   DeviceNotFound: ({ deviceId }: { deviceId: string }) => ({
     message: `Device not found: ${deviceId}`,
@@ -209,7 +201,6 @@ const FfmpegError = defineErrors({
   Service: ({ operation, cause }: { operation: string; cause: unknown }) => ({
     message: `Failed to ${operation}: ${extractErrorMessage(cause)}`,
     operation,
-    cause,
   }),
 });
 // FfmpegError.Service({ operation: 'compress audio', cause }) — variant name is meaningless
@@ -217,11 +208,9 @@ const FfmpegError = defineErrors({
 const FfmpegError = defineErrors({
   CompressFailed: ({ cause }: { cause: unknown }) => ({
     message: `Failed to compress audio: ${extractErrorMessage(cause)}`,
-    cause,
   }),
   VerifyFailed: ({ cause }: { cause: unknown }) => ({
     message: `Failed to verify temp file: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 
@@ -234,11 +223,9 @@ const RecorderError = defineErrors({
   AlreadyRecording: () => ({ message: 'A recording is already in progress' }),
   InitFailed: ({ cause }: { cause: unknown }) => ({
     message: `Failed to initialize recorder: ${extractErrorMessage(cause)}`,
-    cause,
   }),
   StreamAcquisition: ({ cause }: { cause: unknown }) => ({
     message: `Failed to acquire recording stream: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 ```

@@ -130,7 +130,6 @@ That Rust framing made the next insight obvious: every error definition is just 
 // "Computed message" mode
 ({ cause }: { cause: unknown }) => ({
   message: `Failed: ${extractErrorMessage(cause)}`,
-  cause,
 })
 
 // "Structured data" mode
@@ -168,7 +167,6 @@ The config mirrors Rust's enum structure: the object name is the namespace, each
 const HttpError = defineErrors({
   Connection: ({ cause }: { cause: unknown }) => ({
     message: `Failed to connect: ${extractErrorMessage(cause)}`,
-    cause,
   }),
   Response: ({ status }: { status: number }) => ({
     message: `HTTP ${status}`,
@@ -176,7 +174,6 @@ const HttpError = defineErrors({
   }),
   Parse: ({ cause }: { cause: unknown }) => ({
     message: `Failed to parse: ${extractErrorMessage(cause)}`,
-    cause,
   }),
 });
 
